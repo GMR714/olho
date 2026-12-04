@@ -117,15 +117,19 @@ def main(argv: list[str] | None = None) -> int:
         path, size = sheets.full_frame(a.video, a.time, out, a.width)
         print(f"{size[0]}x{size[1]} at {mmss(a.time, 2)}: {path}")
         return 0
-    k = _ai_args(a)
-    if a.command == "ask":
-        out = watch.ask(a.video, a.text, rounds=a.rounds, use_diary=not a.no_diary, **k)
-    elif a.command == "find":
-        out = watch.find(a.video, a.text, size=a.chunk, workers=a.workers, start=a.start, end=a.end, **k)
-    elif a.command == "diary":
-        out = watch.diary(a.video, workers=a.workers, **k)
-    else:
-        out = watch.check(a.video, a.text, workers=a.workers, presence=a.presence, **k)
+    try:
+        k = _ai_args(a)
+        if a.command == "ask":
+            out = watch.ask(a.video, a.text, rounds=a.rounds, use_diary=not a.no_diary, **k)
+        elif a.command == "find":
+            out = watch.find(a.video, a.text, size=a.chunk, workers=a.workers, start=a.start, end=a.end, **k)
+        elif a.command == "diary":
+            out = watch.diary(a.video, workers=a.workers, **k)
+        else:
+            out = watch.check(a.video, a.text, workers=a.workers, presence=a.presence, **k)
+    except (backends.BackendError, FileNotFoundError) as error:
+        print(f"olho: {error}", file=sys.stderr)
+        return 1
     if a.json:
         print(json.dumps(out, ensure_ascii=False, indent=1, default=str))
     elif a.command == "ask":
@@ -137,7 +141,7 @@ def main(argv: list[str] | None = None) -> int:
     else:
         print(f"{len(out['lines'])} line(s), {out['seconds']} s, US${out['cost']}, {out['chunks']} of "
               f"{out['chunks_requested']} chunk(s): {out['file']}")
-    return 0
+    return 1 if out.get("chunks_requested") and not out.get("chunks") else 0
 
 
 if __name__ == "__main__":

@@ -11,6 +11,7 @@ from olho import sheets
 
 def test_time_goes_both_ways():
     assert sheets.mmss(75.3) == "1:15.3" and sheets.mmss(3725.5) == "1:02:05.5" and sheets.mmss(4.257, 2) == "0:04.26"
+    assert sheets.mmss(197.47, 0) == "3:17" and sheets.mmss(59.96) == "1:00.0" and sheets.mmss(3599.6, 0) == "1:00:00"
     assert sheets.seconds("1:15.3") == pytest.approx(75.3) and sheets.seconds("12,5s") == 12.5
     assert sheets.seconds("1:02:05.5") == pytest.approx(3725.5) and sheets.seconds(90) == 90
     with pytest.raises(ValueError):

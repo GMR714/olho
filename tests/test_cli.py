@@ -86,6 +86,22 @@ def test_json_output_for_agents(video, monkeypatch, capsys):
     assert json.loads(capsys.readouterr().out)["folder"] == "p"
 
 
+def test_a_backend_error_is_one_clear_line_and_exit_1(video, monkeypatch, capsys):
+    def ask(v, q, **k):
+        raise cli.backends.BackendError("the API rejected the credentials")
+
+    monkeypatch.setattr(watch, "ask", ask)
+    assert cli.main(["ask", str(video), "q"]) == 1
+    assert capsys.readouterr().err.strip() == "olho: the API rejected the credentials"
+
+
+def test_no_chunk_answered_is_exit_1(video, monkeypatch, capsys):
+    monkeypatch.setattr(watch, "diary", lambda v, **k: {"lines": [], "seconds": 1.0, "cost": 0.0, "chunks": 0,
+                                                         "chunks_requested": 3, "file": "x.txt"})
+    assert cli.main(["diary", str(video)]) == 1
+    assert "0 of 3 chunk(s)" in capsys.readouterr().out
+
+
 def test_map_uses_no_ai(video, monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(index, "open_index", lambda v, cache=None: {"folder": tmp_path, "frames": [], "dur": 60.0})
     monkeypatch.setattr(sheets, "map_sheets", lambda d: [(tmp_path / "map" / "map_000.jpg", (56, 28))])

@@ -157,6 +157,36 @@ def test_an_api_refusal_is_an_error():
                           client=_client(_message(stop="refusal"), {}))
 
 
+def _raising(error):
+    def stream(**k):
+        raise error
+
+    return SimpleNamespace(beta=SimpleNamespace(messages=SimpleNamespace(stream=stream)))
+
+
+def test_api_errors_say_what_to_do():
+    anthropic = pytest.importorskip("anthropic")
+    httpx = pytest.importorskip("httpx2")
+    request = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
+
+    def status(cls, code):
+        return cls("boom", response=httpx.Response(code, request=request), body=None)
+
+    cases = [(status(anthropic.AuthenticationError, 401), "ant auth login"),
+             (status(anthropic.NotFoundError, 404), "claude-sonnet-5-5"),
+             (status(anthropic.RateLimitError, 429), "rate limit"),
+             (status(anthropic.InternalServerError, 500), "500"),
+             (anthropic.APIConnectionError(request=request), "reach")]
+    for error, words in cases:
+        with pytest.raises(backends.BackendError, match=words):
+            backends.call_api("S", [], "P", SCHEMA, "claude-sonnet-5-5", "low", False, client=_raising(error))
+
+
+def test_other_errors_are_not_hidden():
+    with pytest.raises(KeyError):
+        backends.call_api("S", [], "P", SCHEMA, "claude-sonnet-5-5", "low", False, client=_raising(KeyError("x")))
+
+
 def test_auto_picks_the_cli_when_it_is_installed_else_the_api(monkeypatch):
     monkeypatch.delenv("OLHO_BACKEND", raising=False)
     monkeypatch.setattr(backends, "claude_binary", lambda: "claude")

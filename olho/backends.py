@@ -192,6 +192,27 @@ def cost(model: str, usage) -> float:
             + get("cache_creation_input_tokens") * p_write + get("cache_read_input_tokens") * p_read) / 1e6
 
 
+def _api_error(error: Exception, model: str) -> BackendError | None:
+    """The SDK error as one line that says what to do; ``None`` for anything that is not an API error."""
+    try:
+        import anthropic
+    except ImportError:
+        return None
+    if isinstance(error, anthropic.AuthenticationError):
+        return BackendError("the API rejected the credentials: sign in with `ant auth login` or set ANTHROPIC_API_KEY")
+    if isinstance(error, anthropic.PermissionDeniedError):
+        return BackendError(f"the API key has no permission for this request: {error.message}")
+    if isinstance(error, anthropic.NotFoundError):
+        return BackendError(f"the API does not know the model {model} (or the endpoint): {error.message}")
+    if isinstance(error, anthropic.RateLimitError):
+        return BackendError("still over the API rate limit after retries: try again later or use fewer --workers")
+    if isinstance(error, anthropic.APIStatusError):
+        return BackendError(f"API error {error.status_code}: {error.message}")
+    if isinstance(error, anthropic.APIConnectionError):
+        return BackendError("could not reach the Anthropic API: check the network or the proxy")
+    return None
+
+
 def call_api(system: str, blocks, prompt: str, schema: dict, model: str, effort: str, cache: bool, *,
              client=None) -> tuple[dict, float, float]:
     client = client or _client()
@@ -205,8 +226,14 @@ def call_api(system: str, blocks, prompt: str, schema: dict, model: str, effort:
         betas=[FALLBACK_BETA],
         fallbacks="default",                        # a declined request is re-run on the fallback model
     )
-    with client.beta.messages.stream(**request) as stream:
-        message = stream.get_final_message()
+    try:
+        with client.beta.messages.stream(**request) as stream:
+            message = stream.get_final_message()
+    except Exception as error:
+        mapped = _api_error(error, model)
+        if mapped is None:
+            raise
+        raise mapped from error
     seconds = round(time.monotonic() - began, 1)
     if message.stop_reason == "refusal":
         details = getattr(message, "stop_details", None)

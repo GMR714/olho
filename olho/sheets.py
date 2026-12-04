@@ -23,8 +23,9 @@ WINDOW_MAX = 63                     # frames in a close-up window sheet (8 x 8, 
 
 def mmss(t: float, decimals: int = 1) -> str:
     """``m:ss.d`` (``h:mm:ss.d`` past one hour)."""
-    h, r = divmod(float(t), 3600)
-    return (f"{int(h)}:{int(r // 60):02d}" if h else f"{int(r // 60)}") + f":{r % 60:0{3 + decimals}.{decimals}f}"
+    h, r = divmod(round(float(t), decimals), 3600)
+    width = 3 + decimals if decimals else 2
+    return (f"{int(h)}:{int(r // 60):02d}" if h else f"{int(r // 60)}") + f":{r % 60:0{width}.{decimals}f}"
 
 
 def seconds(text) -> float:

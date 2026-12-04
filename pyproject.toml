@@ -29,7 +29,7 @@ dependencies = [
 
 [project.optional-dependencies]
 api = ["anthropic>=2.17"]
-dev = ["pytest>=8.0"]
+dev = ["pytest>=8.0", "anthropic>=2.17"]
 
 [project.scripts]
 olho = "olho.cli:main"
