@@ -1,0 +1,11 @@
+{
+  "name": "olho",
+  "owner": { "name": "GMR714" },
+  "plugins": [
+    {
+      "name": "olho",
+      "source": "./",
+      "description": "Watch a whole video with the olho CLI: map, close-up windows, questions with timestamps, find, diary and check."
+    }
+  ]
+}

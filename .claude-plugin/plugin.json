@@ -1,0 +1,10 @@
+{
+  "name": "olho",
+  "version": "0.1.0",
+  "description": "Watch a whole video: index the changes, read contact sheets with timestamps, zoom where it matters, and answer with exact times.",
+  "author": { "name": "GMR714" },
+  "homepage": "https://github.com/GMR714/olho",
+  "repository": "https://github.com/GMR714/olho",
+  "license": "MIT",
+  "keywords": ["video", "vision", "analysis", "contact-sheet", "timestamps"]
+}
