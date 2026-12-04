@@ -1,8 +1,12 @@
 # olho
 
 **Um agente de IA assistindo a um vídeo inteiro.** O olho indexa o vídeo sem IA, monta folhas com os quadros que
-importam, com o tempo em cima de cada um, e mostra ao Claude em rodadas: primeiro o vídeo inteiro, depois os momentos
-que ele pede para ver de perto. A resposta vem com o instante exato.
+importam, com o tempo em cima de cada um, e mostra a um modelo em rodadas: primeiro o vídeo inteiro, depois os
+momentos que ele pede para ver de perto. A resposta vem com o instante exato.
+
+Não importa o que você usa: qualquer agente (Claude Code, Codex, opencode, Gemini CLI, Antigravity, Cursor e os
+outros que leem skills) e qualquer modelo (Claude, GPT, Gemini ou um modelo aberto no Ollama). O seu agente pode
+olhar as folhas ele mesmo, sem configurar nada, ou o olho faz as rodadas com o modelo que achar instalado.
 
 [English](README.md)
 
@@ -18,6 +22,20 @@ Quem rodou esse comando foi o próprio Claude Code, com o plugin instalado, a pa
 aparece o carimbo TIER C e o que está escrito no bilhete azul que aparece pouco antes?". A resposta dele: o carimbo
 aparece aos 1:15,00 (aos 1:14,87 ainda não está), e o bilhete diz "NOTA MENTAL: CONFERIR O DEDO ANTES DE DANÇAR.". Os
 dois batem com os quadros.
+
+A mesma pergunta com outros modelos e agentes (o certo: o bilhete aos 1:12,00, azul; o carimbo aos 1:15,00 no índice
+de 15 quadros por segundo, já aparecendo aos 1:14,93 no vídeo de 30):
+
+| quem olha | como | resposta | tempo |
+|---|---|---|---|
+| Claude Sonnet 5.5 | `olho ask` (`cli`) | certa | 15 s |
+| Claude Code com o plugin, pergunta em português | escolheu a skill e rodou o `olho ask` | certa, leu o bilhete | 5 turnos |
+| Gemini (modelo padrão do Antigravity) | `olho ask --backend agy` | certa | 80 s |
+| Antigravity como agente, skill pelo `npx skills add` | rodou `olho map`, abriu as folhas, `olho window`, `olho frame` | certa, carimbo aos 1:14,93 | 169 s |
+| GPT (modelo padrão do Codex, esforço baixo e médio) | `olho ask --backend codex` | **errada** (1:20,40 e 2:07,53) | 17-19 s |
+
+Com esse modelo do GPT o mapa foi lido errado, e as janelas de perto não corrigiram. A causa ainda não foi investigada;
+um palpite é como esse modelo reduz imagens grandes.
 
 ## Por quê
 
@@ -59,38 +77,55 @@ uv tool install git+https://github.com/GMR714/olho
 # ou: pip install "olho[api] @ git+https://github.com/GMR714/olho"
 ```
 
-Os comandos que chamam o Claude usam um de dois caminhos:
+## Usar pelo seu agente
 
-- **`cli`** (o padrão quando está instalado): o [Claude Code](https://code.claude.com/docs/en/setup) com o seu login.
-  Cada chamada é isolada: sem ferramentas, sem as suas configurações, CLAUDE.md, plugins ou hooks, e sem guardar
-  sessão.
-- **`api`**: o SDK da Anthropic em Python. Instale com o extra `api` e entre com `ant auth login` (ou defina
-  `ANTHROPIC_API_KEY`).
+A skill (`skills/olho/SKILL.md`, no formato aberto de Agent Skills) ensina o agente quando usar cada comando e como
+ler as folhas. Para instalar em todos os agentes que você tem:
 
-## Usar pelo Claude Code
-
-O repositório é um plugin do Claude Code e o próprio marketplace dele. A skill ensina o agente quando usar cada
-comando e como ler as folhas:
-
-```
-/plugin install olho --marketplace GMR714/olho
+```bash
+npx skills add GMR714/olho
 ```
 
-ou, em dois passos, `/plugin marketplace add GMR714/olho` e `/plugin install olho@olho`. Depois é só perguntar ao
-Claude sobre um vídeo ("o que acontece aos 3:00 em demo.mp4?", "liste toda vez que o placar muda em jogo.mp4"). Sem o
-plugin, dá para copiar `skills/olho/` para `~/.claude/skills/`.
+Ele acha os agentes instalados (Claude Code, Codex, opencode, Gemini CLI, Antigravity, Cursor, Hermes e uns 40 outros);
+com `-g`, instala para o seu usuário em vez do projeto atual. Gerenciadores de terminal como o herdr só rodam esses
+agentes, então a skill funciona dentro deles também. No Claude Code há também o plugin:
+`/plugin install olho --marketplace GMR714/olho`. Um agente sem skills pode seguir o mesmo texto: cole o
+`skills/olho/SKILL.md` no arquivo de instruções dele (`AGENTS.md`, `GEMINI.md`...).
+
+Depois é só perguntar sobre um vídeo ("o que acontece aos 3:00 em demo.mp4?", "liste toda vez que o placar muda em
+jogo.mp4").
+
+## Que modelo olha
+
+- **O modelo do seu próprio agente** (nada a configurar): o agente roda `olho map`, abre as folhas, pede o de perto
+  com `olho window` e `olho frame` e responde. Serve qualquer agente que consiga abrir um arquivo de imagem.
+- **Qualquer modelo pelo `olho ask`, `find`, `diary` e `check`**: o `--backend auto` usa o primeiro que achar.
+
+| caminho | o que usa | como vão as imagens |
+|---|---|---|
+| `cli` | a CLI do Claude Code com o seu login | dentro do pedido |
+| `api` | o SDK da Anthropic (`pip install "olho[api]"`, `ant auth login` ou `ANTHROPIC_API_KEY`) | dentro do pedido |
+| `openai` | qualquer servidor no formato da OpenAI em `OLHO_BASE_URL` (OpenAI, Gemini, OpenRouter, Ollama, LM Studio, vLLM), chave em `OLHO_API_KEY` ou `OPENAI_API_KEY`, modelo em `--model` ou `OLHO_MODEL` | dentro do pedido |
+| `codex` | a CLI do Codex com o seu login | dentro do pedido |
+| `agy` | a CLI do Antigravity com o seu plano do Google | arquivos que o agente abre |
+| `cmd` | qualquer outra CLI, por um modelo de comando: `--cmd "mycli --image {images} --prompt-file {prompt_file}"` (ou `OLHO_CMD`) | arquivos, pelo `{images}` |
+
+A ordem do `auto`: `OLHO_BACKEND`, `claude`, `ANTHROPIC_API_KEY`, `OLHO_BASE_URL`/`OPENAI_API_KEY`, `codex`, `agy`,
+`OLHO_CMD` e o SDK da Anthropic. Cada chamada é isolada onde a CLI deixa (sem ferramentas ou com sandbox só de
+leitura, sem as suas configurações, sem guardar sessão). Fora do Claude, cada resposta é conferida pelo esquema JSON
+esperado e volta uma vez quando não segue.
 
 ## Comandos
 
-Sem IA (qualquer agente consegue ler as imagens que eles gravam):
+Sem modelo (o seu agente lê as imagens que eles gravam):
 
 ```bash
-olho map    video.mp4                 # o mapa: folhas do vídeo inteiro, mais o speech.txt
-olho window video.mp4 1:12 1:19       # uma folha de perto com todo quadro que mudou no trecho
-olho frame  video.mp4 1:15.3          # um quadro em tamanho cheio, para ler texto pequeno
+olho map    video.mp4                     # o mapa: folhas do vídeo inteiro, mais o speech.txt
+olho window video.mp4 1:10-1:16 2:44-2:52 # uma folha de perto com todo quadro que mudou em cada trecho
+olho frame  video.mp4 1:12.3 1:15.0       # quadros em tamanho cheio, para ler texto pequeno
 ```
 
-Com o Claude:
+Com um modelo:
 
 ```bash
 olho ask   video.mp4 "pergunta 1; pergunta 2"     # respostas com os instantes e a certeza
@@ -103,15 +138,17 @@ O `find` grava uma linha por ocorrência, e o tempo pode errar até uns 0,8 s. O
 perto em volta de cada linha, dá um veredito (se é defeito ou, com `--presence`, se está na tela) e lê o instante
 exato.
 
-Opções comuns: `--backend auto|cli|api`, `--model`, `--effort` (baixo por padrão), `--lang` (a língua das respostas;
+Opções comuns: `--backend`, `--cmd`, `--model`, `--effort` (baixo por padrão), `--lang` (a língua das respostas;
 por padrão, a da pergunta), `--transcript ARQUIVO`, `--cache-dir`, `--workers`, `--json`.
 
 | variável de ambiente | o que faz |
 |---|---|
 | `OLHO_CACHE` | onde ficam índices, folhas e resultados (padrão: a pasta de cache do usuário) |
-| `OLHO_BACKEND` | `cli` ou `api` quando o `--backend` é `auto` |
+| `OLHO_BACKEND` | o caminho quando o `--backend` é `auto` |
+| `OLHO_BASE_URL`, `OLHO_API_KEY`, `OLHO_MODEL` | o servidor no formato da OpenAI, a chave e o modelo |
+| `OLHO_CMD` | um modelo de comando para qualquer outra CLI |
 | `OLHO_GPU=0` | nunca tentar ler o vídeo pela CUDA |
-| `OLHO_FFMPEG`, `OLHO_FFPROBE`, `OLHO_CLAUDE_BIN` | o caminho das ferramentas quando não estão no PATH |
+| `OLHO_FFMPEG`, `OLHO_FFPROBE`, `OLHO_CLAUDE_BIN`, `OLHO_CODEX_BIN`, `OLHO_AGY_BIN` | o caminho das ferramentas quando não estão no PATH |
 
 ## Python
 
@@ -122,16 +159,20 @@ out = olho.ask("video.mp4", "Quando o logo aparece pela primeira vez?")
 for a in out["answers"]:
     print(a["answer"], a["times"], a["confidence"])
 
-achados = olho.find("video.mp4", "todo gol", backend="api")
+achados = olho.find("video.mp4", "todo gol", backend="codex")
 print(achados["file"])
 ```
 
 ## Modelos e custo
 
-Sonnet 5.5 por padrão e Opus 5.5 no `find` (foi medido que ele precisa), os dois com esforço baixo: mais esforço não
-acertou mais quando os quadros certos já estavam na frente do modelo. Cada comando mostra o custo. Com o caminho `cli`
-numa assinatura do Claude, o custo mostrado é o preço de tabela, e o que se gasta é a assinatura. O caminho `api` liga
-a troca de modelo do próprio servidor: o pedido que o modelo recusa roda de novo num modelo reserva.
+Com o Claude: Sonnet 5.5 por padrão e Opus 5.5 no `find` (foi medido que ele precisa), os dois com esforço baixo:
+mais esforço não acertou mais quando os quadros certos já estavam na frente do modelo. Os outros caminhos usam o
+modelo padrão deles, a não ser que o `--model` diga outro. Os números de acerto acima foram medidos com o Claude; os
+outros modelos foram conferidos só no exemplo de cima.
+
+Cada comando mostra o custo quando o caminho informa (os do Claude); os outros mostram "cost unknown". Com o caminho
+`cli` numa assinatura do Claude, o custo mostrado é o preço de tabela, e o que se gasta é a assinatura. O caminho
+`api` liga a troca de modelo do próprio servidor: o pedido que o modelo recusa roda de novo num modelo reserva.
 
 ## Limites
 

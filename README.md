@@ -27,6 +27,20 @@ $ olho ask video.mp4 "1) At what instant does the note that says NOTA MENTAL app
 Round 1 read the whole video as 3 contact sheets and asked for 3 close-up windows and 4 full-size frames; round 2
 looked at them and settled both answers. Both timestamps match the frames.
 
+The same question with other models and agents (the right answer: the note at 1:12.00, cyan; the stamp at 1:15.00 in
+the 15-fps index, first visible fading in at 1:14.93 in the 30-fps video):
+
+| who looks | how | answer | time |
+|---|---|---|---|
+| Claude Sonnet 5.5 | `olho ask` (`cli`) | right | 15 s |
+| Claude Code with the plugin, question in Portuguese | it picked the skill and ran `olho ask` | right, note text read | 5 turns |
+| Gemini (Antigravity's default model) | `olho ask --backend agy` | right | 80 s |
+| Antigravity as the agent, skill from `npx skills add` | it ran `olho map`, opened the sheets, `olho window`, `olho frame` | right, stamp at 1:14.93 | 169 s |
+| GPT (Codex's default model, low and medium effort) | `olho ask --backend codex` | **wrong** (1:20.40 and 2:07.53) | 17-19 s |
+
+With that GPT model the map was read wrong and the close-ups did not correct it. The cause was not investigated yet;
+one guess is how that model downsizes big images.
+
 ## Why
 
 The usual way an agent "watches" a video is one frame per second, one image per tool call. It is slow, it costs a
