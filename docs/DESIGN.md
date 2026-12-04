@@ -53,6 +53,35 @@ Three ways to use the same core:
 - **Claude Code plugin** (`.claude-plugin/`, `skills/olho/SKILL.md`). The repository is its own marketplace. The skill
   teaches the agent when to use each command and how to read the sheets.
 
+## Any agent, any model
+
+olho must not depend on what the person uses. Two choices are independent:
+
+1. **Who drives: any agent.** `skills/olho/SKILL.md` follows the open Agent Skills format. `npx skills add GMR714/olho`
+   installs it into the agents the person has (Claude Code, Codex, opencode, Gemini CLI, Antigravity, Cursor, Hermes and
+   40-odd more); terminal managers such as herdr just run those agents. The main flow in the skill needs no model
+   setup at all: the agent runs `olho map`, reads the sheets with its own image tool, asks for close-ups with
+   `olho window` (several ranges in one call, like the rounds) and `olho frame`, and answers with its own model.
+2. **Who looks in `ask`, `find`, `diary` and `check`: any model.** `--backend auto` picks what is installed, in this
+   order: `OLHO_BACKEND`; the Claude Code CLI; `ANTHROPIC_API_KEY`; `OLHO_BASE_URL` or `OPENAI_API_KEY`; the Codex CLI;
+   the Antigravity CLI (`agy`); `OLHO_CMD`; the Anthropic SDK with an `ant auth login` profile.
+
+| backend | how the images go | structured output |
+|---|---|---|
+| `cli` (`claude -p`) | inside the request (`stream-json`) | `--json-schema` |
+| `api` (Anthropic SDK) | inside the request | `output_config.format` |
+| `openai` (any OpenAI-compatible server: OpenAI, Gemini, OpenRouter, Ollama, LM Studio, vLLM) | inside the request, as data URLs | `response_format`; if the server refuses it, the schema goes in the prompt and the answer is checked |
+| `codex` (`codex exec`, the user's ChatGPT or API login) | inside the request (`--image`) | `--output-schema` |
+| `agy` (Antigravity CLI, the user's Google plan) | files in an empty folder, opened by the agent | `--json-schema` |
+| `cmd` (`OLHO_CMD`, any other CLI) | files, passed by the template (`{images}`) | the schema goes in the prompt and the answer is checked |
+
+Every answer is checked against the schema; one that fails goes back once with the error. Without a model given,
+Claude backends use Sonnet 5.5 (Opus 5.5 for `find`) and the others use their own default model. The cost is known only
+for the Claude backends; the others print it as unknown.
+
+The agent CLIs run isolated where they allow it: an empty working folder, read-only sandbox (`codex`), no user
+config (`codex --ignore-user-config`, `claude --setting-sources ""`), no session saved.
+
 ## Decisions
 
 | decision | why |

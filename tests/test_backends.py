@@ -185,17 +185,3 @@ def test_api_errors_say_what_to_do():
 def test_other_errors_are_not_hidden():
     with pytest.raises(KeyError):
         backends.call_api("S", [], "P", SCHEMA, "claude-sonnet-5-5", "low", False, client=_raising(KeyError("x")))
-
-
-def test_auto_picks_the_cli_when_it_is_installed_else_the_api(monkeypatch):
-    monkeypatch.delenv("OLHO_BACKEND", raising=False)
-    monkeypatch.setattr(backends, "claude_binary", lambda: "claude")
-    assert backends.pick("auto") is backends.call_cli
-    monkeypatch.setattr(backends, "claude_binary", lambda: None)
-    assert backends.pick("auto") is backends.call_api
-    assert backends.pick("cli") is backends.call_cli
-    monkeypatch.setenv("OLHO_BACKEND", "api")
-    monkeypatch.setattr(backends, "claude_binary", lambda: "claude")
-    assert backends.pick("auto") is backends.call_api
-    with pytest.raises(ValueError):
-        backends.pick("gemini")

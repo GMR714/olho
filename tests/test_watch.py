@@ -27,7 +27,7 @@ def d(tmp_path, monkeypatch):
     return fake
 
 
-def _ai(*answers):
+def _ai(*answers, cost=.01):
     made = []
 
     def call(system, blocks, prompt, schema, model, effort, cache):
@@ -36,7 +36,7 @@ def _ai(*answers):
         r = answers[min(len(made), len(answers)) - 1]
         if isinstance(r, Exception):
             raise r
-        return r, .01, 2.0
+        return r, cost, 2.0
 
     call.made = made
     return call
@@ -180,3 +180,10 @@ def test_every_schema_is_strict():
 
     for schema in (watch.S_ASK, watch.S_LINES, watch.S_CHECK, watch.S_PRESENCE):
         strict(schema)
+
+
+def test_an_unknown_cost_stays_unknown(d):
+    ai = _ai({"answers": [], "windows": [{"why": "w", "start": "0:10", "end": "0:12"}], "zoom": []},
+             {"answers": [], **EMPTY}, cost=None)
+    assert watch.ask("v.mp4", "q", "m", call=ai, **QUIET)["cost"] is None
+    assert watch.find("v.mp4", "x", "m", workers=1, call=_ai({"lines": []}, cost=None), **QUIET)["cost"] is None

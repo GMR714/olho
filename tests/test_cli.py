@@ -31,15 +31,45 @@ def _chunked(feito):
     return fake
 
 
+@pytest.fixture
+def claude(monkeypatch):
+    monkeypatch.setattr(cli.backends, "pick", lambda name, template=None: cli.backends.call_cli)
+
+
 @pytest.mark.parametrize("command,model", [("find", OPUS), ("diary", SONNET)])
-def test_find_and_diary_go_by_chunks_with_the_measured_model(video, monkeypatch, capsys, command, model):
+def test_find_and_diary_go_by_chunks_with_the_measured_model(video, monkeypatch, capsys, command, model, claude):
     done = {}
     monkeypatch.setattr(watch, command, _chunked(done))
     assert cli.main([command, str(video), "the puppet"] if command == "find" else [command, str(video)]) == 0
     assert done["kwargs"]["model"] == model and "x.txt" in capsys.readouterr().out
 
 
-def test_find_only_a_range_with_minutes(video, monkeypatch):
+def test_other_backends_use_their_own_default_model(video, monkeypatch):
+    done = {}
+    monkeypatch.setattr(watch, "find", _chunked(done))
+    monkeypatch.setattr(cli.backends, "pick", lambda name, template=None: cli.backends.call_codex)
+    cli.main(["find", str(video), "x", "--backend", "codex"])
+    assert done["kwargs"]["model"] is None and done["kwargs"]["call"] is cli.backends.call_codex
+
+
+def test_a_command_template_goes_to_the_cmd_backend(video, monkeypatch):
+    done, asked = {}, {}
+    monkeypatch.setattr(watch, "diary", _chunked(done))
+    monkeypatch.setattr(cli.backends, "pick", lambda name, template=None: asked.update(name=name, template=template)
+                        or "caller")
+    cli.main(["diary", str(video), "--cmd", "mycli {images}"])
+    assert asked == {"name": "cmd", "template": "mycli {images}"}
+
+
+def test_an_unknown_cost_is_said_so(video, monkeypatch, capsys):
+    monkeypatch.setattr(watch, "diary", lambda v, **k: {"lines": [], "seconds": 1.0, "cost": None, "chunks": 1,
+                                                         "chunks_requested": 1, "file": "x.txt"})
+    monkeypatch.setattr(cli.backends, "pick", lambda name, template=None: cli.backends.call_agy)
+    assert cli.main(["diary", str(video)]) == 0
+    assert "cost unknown" in capsys.readouterr().out
+
+
+def test_find_only_a_range_with_minutes(video, monkeypatch, claude):
     done = {}
     monkeypatch.setattr(watch, "find", _chunked(done))
     assert cli.main(["find", str(video), "moves", "--start", "2:30", "--end", "290", "--chunk", "60"]) == 0
@@ -49,7 +79,7 @@ def test_find_only_a_range_with_minutes(video, monkeypatch):
 def test_model_backend_effort_and_cache_go_through(video, monkeypatch, tmp_path):
     done = {}
     monkeypatch.setattr(watch, "diary", _chunked(done))
-    monkeypatch.setattr(cli.backends, "pick", lambda name: f"caller:{name}")
+    monkeypatch.setattr(cli.backends, "pick", lambda name, template=None: f"caller:{name}")
     cli.main(["diary", str(video), "--model", "claude-opus-5-5", "--effort", "high", "--backend", "api",
               "--cache-dir", str(tmp_path / "c"), "--workers", "4", "--lang", "Spanish"])
     k = done["kwargs"]
@@ -58,7 +88,7 @@ def test_model_backend_effort_and_cache_go_through(video, monkeypatch, tmp_path)
 
 
 @pytest.mark.parametrize("extra,presence", [([], False), (["--presence"], True)])
-def test_check_for_defects_or_presence(video, monkeypatch, capsys, extra, presence):
+def test_check_for_defects_or_presence(video, monkeypatch, capsys, extra, presence, claude):
     done = {}
 
     def check(v, name, **k):
@@ -70,7 +100,7 @@ def test_check_for_defects_or_presence(video, monkeypatch, capsys, extra, presen
     assert done["presence"] is presence and "c.txt" in capsys.readouterr().out
 
 
-def test_ask_shows_the_answer_with_the_times(video, monkeypatch, capsys):
+def test_ask_shows_the_answer_with_the_times(video, monkeypatch, capsys, claude):
     monkeypatch.setattr(watch, "ask", lambda v, q, **k: {
         "answers": [{"question": q, "answer": "in the middle", "times": ["1:40.0"], "confidence": "high"}],
         "rounds": [1, 2], "seconds": 9.0, "cost": .2, "folder": "p"})
@@ -79,14 +109,14 @@ def test_ask_shows_the_answer_with_the_times(video, monkeypatch, capsys):
     assert "in the middle  [1:40.0] confidence high" in out and "2 round(s)" in out
 
 
-def test_json_output_for_agents(video, monkeypatch, capsys):
+def test_json_output_for_agents(video, monkeypatch, capsys, claude):
     monkeypatch.setattr(watch, "ask", lambda v, q, **k: {"answers": [], "rounds": [], "seconds": 1.0, "cost": 0.0,
                                                           "folder": "p"})
     assert cli.main(["ask", str(video), "q", "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["folder"] == "p"
 
 
-def test_a_backend_error_is_one_clear_line_and_exit_1(video, monkeypatch, capsys):
+def test_a_backend_error_is_one_clear_line_and_exit_1(video, monkeypatch, capsys, claude):
     def ask(v, q, **k):
         raise cli.backends.BackendError("the API rejected the credentials")
 
@@ -95,7 +125,7 @@ def test_a_backend_error_is_one_clear_line_and_exit_1(video, monkeypatch, capsys
     assert capsys.readouterr().err.strip() == "olho: the API rejected the credentials"
 
 
-def test_no_chunk_answered_is_exit_1(video, monkeypatch, capsys):
+def test_no_chunk_answered_is_exit_1(video, monkeypatch, capsys, claude):
     monkeypatch.setattr(watch, "diary", lambda v, **k: {"lines": [], "seconds": 1.0, "cost": 0.0, "chunks": 0,
                                                          "chunks_requested": 3, "file": "x.txt"})
     assert cli.main(["diary", str(video)]) == 1
@@ -106,7 +136,7 @@ def test_map_uses_no_ai(video, monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(index, "open_index", lambda v, cache=None: {"folder": tmp_path, "frames": [], "dur": 60.0})
     monkeypatch.setattr(sheets, "map_sheets", lambda d: [(tmp_path / "map" / "map_000.jpg", (56, 28))])
     monkeypatch.setattr(cli.transcript, "words", lambda v, given=None: [(0.0, "hi")])
-    monkeypatch.setattr(cli.backends, "pick", lambda name: pytest.fail("map calls no model"))
+    monkeypatch.setattr(cli.backends, "pick", lambda *a, **k: pytest.fail("map calls no model"))
     assert cli.main(["map", str(video)]) == 0
     out = capsys.readouterr().out
     assert "1 sheet(s), 2 tokens" in out and "map_000.jpg" in out
@@ -115,14 +145,18 @@ def test_map_uses_no_ai(video, monkeypatch, tmp_path, capsys):
 
 def test_window_and_frame_use_no_ai(video, monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(index, "open_index", lambda v, cache=None: {"folder": tmp_path, "frames": [], "dur": 60.0})
-    made = {}
-    monkeypatch.setattr(sheets, "window", lambda d, a, b, path: made.update(window=(a, b, path)) or (path, (640, 200), 2))
-    monkeypatch.setattr(sheets, "full_frame", lambda v, t, path, width=1280: made.update(frame=(t, path, width))
+    windows, frames = [], []
+    monkeypatch.setattr(sheets, "window", lambda d, a, b, path: windows.append((a, b)) or (path, (640, 200), 2))
+    monkeypatch.setattr(sheets, "full_frame", lambda v, t, path, width=1280: frames.append((t, width))
                         or (path, (width, 720)))
-    assert cli.main(["window", str(video), "1:00", "1:06.5"]) == 0
-    assert made["window"][:2] == (60.0, 66.5) and "2 frame(s)" in capsys.readouterr().out
-    assert cli.main(["frame", str(video), "75.3", "--width", "1920"]) == 0
-    assert made["frame"][0] == 75.3 and made["frame"][2] == 1920 and str(made["frame"][1]) in capsys.readouterr().out
+    assert cli.main(["window", str(video), "1:00", "1:06.5"]) == 0          # start and end
+    assert windows == [(60.0, 66.5)] and "2 frame(s)" in capsys.readouterr().out
+    assert cli.main(["window", str(video), "1:10-1:16", "2:44-2:52", "5-9"]) == 0   # several ranges in one call
+    assert windows[1:] == [(70.0, 76.0), (164.0, 172.0), (5.0, 9.0)] and capsys.readouterr().out.count(".jpg") == 3
+    assert cli.main(["frame", str(video), "75.3", "1:20", "--width", "1920"]) == 0
+    assert frames == [(75.3, 1920), (80.0, 1920)] and capsys.readouterr().out.count(".jpg") == 2
+    with pytest.raises(SystemExit):
+        cli.main(["window", str(video), "1:10"])
 
 
 def test_help_lists_every_command():

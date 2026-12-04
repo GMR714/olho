@@ -1,8 +1,8 @@
-"""The two ways to call Claude with the sheets inside the request.
+"""The ways to call a model with the sheets: Claude, any OpenAI-compatible server, or an agent CLI.
 
 Every caller has the same signature, ``call(system, blocks, prompt, schema, model, effort, cache)``, and returns
-``(answer, cost in US$, seconds)``. ``blocks`` are texts and sheets (``(path, (w, h))`` or a path), in order; the
-``prompt`` goes last.
+``(answer, cost in US$ or None when unknown, seconds)``. ``blocks`` are texts and sheets (``(path, (w, h))`` or a path),
+in order; the ``prompt`` goes last. ``model`` may be ``None``: the backend's own default.
 
 - ``cli``: the Claude Code CLI (``claude -p``) with the user's Claude Code login (subscription or API key). One request
   with the images inside (``stream-json``), no tools, none of the user's settings, CLAUDE.md, plugins or hooks, and no
@@ -10,6 +10,14 @@ Every caller has the same signature, ``call(system, blocks, prompt, schema, mode
 - ``api``: the Anthropic Python SDK (``pip install "olho[api]"``), with ``ANTHROPIC_API_KEY`` or an ``ant auth login``
   profile. Structured output by JSON schema, streaming, the system prompt cached when the rounds repeat it, and the
   server-side refusal fallback. The cost is computed from the usage and the price list below.
+- ``openai``: any server that speaks the OpenAI Chat Completions API (OpenAI, Gemini, OpenRouter, Ollama, LM Studio,
+  vLLM), at ``OLHO_BASE_URL`` with ``OLHO_API_KEY`` or ``OPENAI_API_KEY``. Images inside the request.
+- ``codex``: the Codex CLI (``codex exec``) with the user's login, images inside the request, read-only sandbox.
+- ``agy``: the Antigravity CLI with the user's Google plan; the images are files it opens in an empty folder.
+- ``cmd``: any other CLI, by the command template in ``OLHO_CMD`` (``{images}``, ``{prompt_file}``, ``{schema_file}``,
+  ``{dir}``, ``{model}``); without ``{prompt_file}`` the prompt goes on stdin. The answer is the JSON in its output.
+
+Outside Claude, every answer is checked against the schema, and one that fails goes back once with the error.
 """
 from __future__ import annotations
 
@@ -22,9 +30,13 @@ import shutil
 import subprocess
 import tempfile
 import time
+import urllib.error
+import urllib.request
+from functools import partial
 from pathlib import Path
 from typing import Any, Callable
 
+OPUS, SONNET = "claude-opus-5-5", "claude-sonnet-5-5"
 MAX_SIDE = 1568                     # the longest side the model uses: anything bigger is reduced
 MEDIA = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".gif": "image/gif"}
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
@@ -43,7 +55,11 @@ Caller = Callable[..., tuple[dict, float, float]]
 
 
 class BackendError(RuntimeError):
-    """Claude did not answer (not installed, not logged in, refused, or answered something else)."""
+    """The model did not answer (not installed, not logged in, refused, or answered something else)."""
+
+
+class SchemaError(BackendError):
+    """The answer is not JSON in the schema."""
 
 
 def image_block(path) -> dict:
@@ -92,17 +108,22 @@ def parse_json(text: str) -> Any:
     except ValueError:
         a, b = clean.find("{"), clean.rfind("}")
         if a < 0 or b <= a:
-            raise BackendError(f"the answer is not JSON: {clean[:200]}") from None
+            raise SchemaError(f"the answer is not JSON: {clean[:200]}") from None
         return json.loads(clean[a:b + 1])
 
 
 # ── Claude Code CLI ──────────────────────────────────────────────────────────────────────────────────────────────────
 
-def claude_binary() -> str | None:
-    own = os.getenv("OLHO_CLAUDE_BIN", "").strip()
+def binary(name: str) -> str | None:
+    """The path of a CLI: ``OLHO_<NAME>_BIN`` if set, else the one on PATH."""
+    own = os.getenv(f"OLHO_{name.upper()}_BIN", "").strip()
     if own:
         return own if Path(own).exists() else None
-    return shutil.which("claude")
+    return shutil.which(name)
+
+
+def claude_binary() -> str | None:
+    return binary("claude")
 
 
 def claude_command(model: str, system: str, schema: dict, effort: str, max_turns: int = 3) -> list[str]:
@@ -244,13 +265,372 @@ def call_api(system: str, blocks, prompt: str, schema: dict, model: str, effort:
     return parse_json(text), cost(getattr(message, "model", model) or model, message.usage), seconds
 
 
-def pick(name: str = "auto") -> Caller:
-    """``cli``, ``api`` or ``auto``: ``OLHO_BACKEND`` if set, else the CLI when ``claude`` is on PATH, else the API."""
+# ── the schema check and the request as text (every backend that is not Claude) ─────────────────────────────────────
+
+_TYPES = {"object": dict, "array": list, "string": str, "integer": int, "number": (int, float), "boolean": bool}
+
+
+def check_schema(value, schema: dict, where: str = "answer") -> None:
+    """Raises ``BackendError`` saying what is wrong when ``value`` does not follow ``schema`` (the subset olho uses:
+    object, array, string, integer, number, boolean, enum, required)."""
+    kind = schema.get("type")
+    expected = _TYPES.get(kind)
+    if expected and (not isinstance(value, expected) or (kind == "integer" and isinstance(value, bool))):
+        raise SchemaError(f"{where} should be {kind}, got {type(value).__name__}")
+    if "enum" in schema and value not in schema["enum"]:
+        raise SchemaError(f"{where} should be one of {schema['enum']}, got {value!r}")
+    if kind == "object":
+        for key in schema.get("required", []):
+            if key not in value:
+                raise SchemaError(f"{where} is missing {key!r}")
+        for key, sub in schema.get("properties", {}).items():
+            if key in value:
+                check_schema(value[key], sub, f"{where}.{key}")
+    if kind == "array":
+        for i, item in enumerate(value):
+            check_schema(item, schema.get("items", {}), f"{where}[{i}]")
+
+
+def _answer_rule(schema: dict) -> str:
+    return ("Answer with only one JSON object that follows this JSON schema, with no code fence and no text before "
+            f"or after it:\n{json.dumps(schema, ensure_ascii=False)}")
+
+
+def as_text(system: str, blocks, prompt: str, schema: dict, folder: Path) -> tuple[str, list[Path]]:
+    """The request as one text, for backends that take images as files: each image is copied into ``folder`` as
+    ``image_NN`` and named in the text where it goes."""
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    parts, images = [system], []
+    for b in blocks:
+        if isinstance(b, str):
+            parts.append(b)
+            continue
+        source = Path(b[0] if isinstance(b, tuple) else b)
+        target = folder / f"image_{len(images) + 1:02d}{source.suffix.lower() or '.jpg'}"
+        shutil.copyfile(source, target)
+        images.append(target)
+        parts.append(f"[{target.name}]")
+    if images:
+        parts.insert(1, f"The images are the files {', '.join(p.name for p in images)}, named below where each one "
+                        "goes. Look at every one of them before answering.")
+    parts += [prompt + "\n", _answer_rule(schema)]
+    return "\n\n".join(parts), images
+
+
+def _retrying(ask: Callable[[str], str], text: str, schema: dict) -> dict:
+    """``ask(text)`` returns the model's reply; a reply that is not JSON in the schema goes back once with the
+    error."""
+    error = ""
+    for attempt in range(2):
+        reply = ask(text + error)
+        try:
+            answer = parse_json(reply)
+            check_schema(answer, schema)
+            return answer
+        except (SchemaError, ValueError) as problem:
+            if attempt:
+                raise BackendError(f"the answer did not follow the schema twice: {problem}") from None
+            error = (f"\n\nYOUR PREVIOUS ANSWER did not follow the schema ({problem}). Answer again with the whole "
+                     "JSON object, valid and in the schema.")
+    raise AssertionError("unreachable")
+
+
+def _effort(effort: str, top: str = "high") -> str:
+    order = ["low", "medium", "high", "xhigh", "max"]
+    return effort if order.index(effort) <= order.index(top) else top
+
+
+def _workdir(prefix: str) -> Path:
+    return Path(tempfile.mkdtemp(prefix=prefix))
+
+
+# ── Codex CLI ────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+def call_codex(system: str, blocks, prompt: str, schema: dict, model: str | None, effort: str, cache: bool, *,
+               run=subprocess.run, timeout: int = 900) -> tuple[dict, float | None, float]:
+    exe = binary("codex")
+    if not exe:
+        raise BackendError("the Codex CLI ('codex') is not on PATH: npm install -g @openai/codex, or pick another "
+                           "--backend")
+    folder = _workdir("olho_codex_")
+    text, images = as_text(system, blocks, prompt, schema, folder)
+    (folder / "schema.json").write_text(json.dumps(schema), encoding="utf-8")
+    began = time.monotonic()
+
+    def ask(request: str) -> str:
+        last = folder / "last.txt"
+        last.unlink(missing_ok=True)
+        cmd = [exe, "exec", "--skip-git-repo-check", "--ephemeral", "--ignore-user-config", "-s", "read-only",
+               "-C", str(folder), "-o", str(last), "--output-schema", str(folder / "schema.json"),
+               "-c", f'model_reasoning_effort="{_effort(effort, "high")}"']
+        if model:
+            cmd += ["-m", model]
+        cmd += [f"--image={p}" for p in images] + ["-"]
+        done = run(cmd, input=request, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                   timeout=timeout, cwd=str(folder))
+        if not last.is_file():
+            raise BackendError(f"the Codex CLI failed: {(done.stderr or done.stdout or '')[-300:]}")
+        return last.read_text(encoding="utf-8")
+
+    answer = _retrying(ask, text, schema)
+    return answer, None, round(time.monotonic() - began, 1)
+
+
+# ── Antigravity CLI (agy) ────────────────────────────────────────────────────────────────────────────────────────────
+
+def _run_until_result(cmd: list[str], *, input: str, cwd: str, timeout: float) -> str:
+    """Runs ``agy`` and returns its output as soon as the ``result`` event arrives: the process may stay up after
+    answering."""
+    import queue
+    import threading
+
+    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                            encoding="utf-8", errors="replace", cwd=cwd)
+    lines: queue.Queue = queue.Queue()
+
+    def read_out():
+        for x in proc.stdout:
+            lines.put(x)
+        lines.put(None)
+
+    threading.Thread(target=read_out, daemon=True).start()
+    threading.Thread(target=lambda: proc.stderr.read(), daemon=True).start()
+    try:
+        proc.stdin.write(input)
+        proc.stdin.close()
+    except OSError:
+        pass
+    out, limit = [], time.monotonic() + timeout
+    try:
+        while True:
+            try:
+                line = lines.get(timeout=max(0.1, limit - time.monotonic()))
+            except queue.Empty:
+                raise BackendError(f"the Antigravity CLI gave no answer in {timeout:.0f} s") from None
+            if line is None:
+                break
+            out.append(line)
+            try:
+                if json.loads(line).get("event") == "result":
+                    break
+            except ValueError:
+                continue
+    finally:
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+    return "".join(out)
+
+
+def call_agy(system: str, blocks, prompt: str, schema: dict, model: str | None, effort: str, cache: bool, *,
+             run=_run_until_result, timeout: int = 900) -> tuple[dict, float | None, float]:
+    exe = binary("agy")
+    if not exe:
+        raise BackendError("the Antigravity CLI ('agy') is not on PATH: install Antigravity (https://antigravity.google)"
+                           ", or pick another --backend")
+    folder = _workdir("olho_agy_")
+    text, _ = as_text(system, blocks, prompt, schema, folder)
+    text = text.replace("The images are the files", "The images are the files in the current folder:", 1)
+    began = time.monotonic()
+
+    def ask(request: str) -> str:
+        cmd = [exe, "--input-format", "stream-json", "--output-format", "stream-json",
+               "--json-schema", json.dumps(schema, ensure_ascii=False), "--print-timeout", f"{timeout}s",
+               "--disable-slash-commands", "--effort", _effort(effort, "max")]
+        if model:
+            cmd += ["--model", model]
+        message = json.dumps({"event": "user", "message": {"content": request}}, ensure_ascii=False)
+        out = run(cmd, input=message + "\n", cwd=str(folder), timeout=timeout + 60)
+        result = None
+        for line in out.splitlines():
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(event, dict) and event.get("event") == "result":
+                result = event.get("result") or {}
+        if result is None:
+            raise BackendError(f"the Antigravity CLI gave no result: {out[-300:]}")
+        if result.get("status") != "SUCCESS":
+            raise BackendError(f"the Antigravity CLI failed ({result.get('status')}): {result.get('error')}")
+        structured = result.get("structured_output")
+        return json.dumps(structured) if isinstance(structured, dict) else str(result.get("response") or "")
+
+    answer = _retrying(ask, text, schema)
+    return answer, None, round(time.monotonic() - began, 1)
+
+
+# ── any CLI by a command template ────────────────────────────────────────────────────────────────────────────────────
+
+def call_cmd(system: str, blocks, prompt: str, schema: dict, model: str | None, effort: str, cache: bool, *,
+             template: str | None = None, run=subprocess.run, timeout: int = 900) -> tuple[dict, float | None, float]:
+    import shlex
+
+    template = template or os.getenv("OLHO_CMD", "").strip()
+    if not template:
+        raise BackendError("no command template: set OLHO_CMD (or --cmd), for example "
+                           "'mycli --image {images} --prompt-file {prompt_file}'")
+    folder = _workdir("olho_cmd_")
+    text, images = as_text(system, blocks, prompt, schema, folder)
+    (folder / "schema.json").write_text(json.dumps(schema), encoding="utf-8")
+    began = time.monotonic()
+
+    def ask(request: str) -> str:
+        prompt_file = folder / "prompt.md"
+        prompt_file.write_text(request, encoding="utf-8")
+        values = {"prompt_file": str(prompt_file), "schema_file": str(folder / "schema.json"), "dir": str(folder),
+                  "model": model or ""}
+        cmd: list[str] = []
+        for token in shlex.split(template, posix=os.name != "nt"):
+            token = token.strip('"') if os.name == "nt" else token
+            if token == "{images}":
+                cmd += [str(p) for p in images]
+            else:
+                cmd.append(token.format(**values))
+        stdin = None if "{prompt_file}" in template else request
+        done = run(cmd, input=stdin, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                   timeout=timeout, cwd=str(folder))
+        if done.returncode and not (done.stdout or "").strip():
+            raise BackendError(f"the command failed ({done.returncode}): {(done.stderr or '')[-300:]}")
+        return done.stdout or ""
+
+    answer = _retrying(ask, text, schema)
+    return answer, None, round(time.monotonic() - began, 1)
+
+
+# ── any OpenAI-compatible server ─────────────────────────────────────────────────────────────────────────────────────
+
+def _post(url: str, body: dict, key: str | None, timeout: int) -> dict:
+    headers = {"Content-Type": "application/json"}
+    if key:
+        headers["Authorization"] = f"Bearer {key}"
+    request = urllib.request.Request(url, data=json.dumps(body).encode(), headers=headers, method="POST")
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        return json.loads(response.read())
+
+
+def _openai_parts(blocks, prompt: str) -> list[dict]:
+    parts = []
+    for block in content(blocks, prompt):
+        if block["type"] == "text":
+            parts.append({"type": "text", "text": block["text"]})
+        else:
+            source = block["source"]
+            parts.append({"type": "image_url",
+                          "image_url": {"url": f"data:{source['media_type']};base64,{source['data']}"}})
+    return parts
+
+
+def call_openai(system: str, blocks, prompt: str, schema: dict, model: str | None, effort: str, cache: bool, *,
+                timeout: int = 900) -> tuple[dict, float | None, float]:
+    model = model or os.getenv("OLHO_MODEL", "").strip()
+    if not model:
+        raise BackendError("the openai backend needs a model: --model (or OLHO_MODEL), e.g. gpt-5 or qwen2.5vl")
+    base = (os.getenv("OLHO_BASE_URL", "").strip() or "https://api.openai.com/v1").rstrip("/")
+    key = os.getenv("OLHO_API_KEY", "").strip() or os.getenv("OPENAI_API_KEY", "").strip() or None
+    url = f"{base}/chat/completions"
+    parts = _openai_parts(blocks, prompt)
+    began = time.monotonic()
+    structured = {"type": "json_schema", "json_schema": {"name": "olho_answer", "schema": schema, "strict": True}}
+
+    def send(body: dict) -> str:
+        try:
+            reply = _post(url, body, key, timeout)
+        except urllib.error.HTTPError as error:
+            detail = error.read().decode("utf-8", "replace")[:300]
+            if error.code in (401, 403):
+                raise BackendError(f"{base} rejected the credentials ({error.code}): set OLHO_API_KEY "
+                                   "(or OPENAI_API_KEY)") from None
+            if error.code == 404:
+                raise BackendError(f"{base} does not know the model {model} or the endpoint: {detail}") from None
+            if error.code == 429:
+                raise BackendError(f"{base} is over its rate limit: try again later or use fewer --workers") from None
+            raise _HTTPStatus(error.code, detail) from None
+        except urllib.error.URLError as error:
+            raise BackendError(f"could not reach {base}: {error.reason} (check OLHO_BASE_URL)") from None
+        return str(((reply.get("choices") or [{}])[0].get("message") or {}).get("content") or "")
+
+    def ask_structured(extra: str) -> str:
+        user = parts[:-1] + [{"type": "text", "text": parts[-1]["text"] + extra}]
+        return send({"model": model, "messages": [{"role": "system", "content": system},
+                                                  {"role": "user", "content": user}],
+                     "response_format": structured})
+
+    def ask_plain(extra: str) -> str:
+        user = parts[:-1] + [{"type": "text", "text": parts[-1]["text"] + "\n\n" + _answer_rule(schema) + extra}]
+        return send({"model": model, "messages": [{"role": "system", "content": system},
+                                                  {"role": "user", "content": user}]})
+
+    try:
+        answer = _retrying(ask_structured, "", schema)
+    except _HTTPStatus as error:
+        if error.code not in (400, 422):
+            raise BackendError(f"{base} answered {error.code}: {error.detail}") from None
+        try:                                    # the server does not take response_format: the schema in the prompt
+            answer = _retrying(ask_plain, "", schema)
+        except _HTTPStatus as again:
+            raise BackendError(f"{base} answered {again.code}: {again.detail}") from None
+    return answer, None, round(time.monotonic() - began, 1)
+
+
+class _HTTPStatus(Exception):
+    def __init__(self, code: int, detail: str):
+        super().__init__(f"{code}: {detail}")
+        self.code, self.detail = code, detail
+
+
+# ── choosing ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+def _has_anthropic_sdk() -> bool:
+    import importlib.util
+
+    return importlib.util.find_spec("anthropic") is not None
+
+
+def default_model(call, strong: bool) -> str | None:
+    """Sonnet 5.5 (Opus 5.5 when ``strong``) for the Claude backends; the others use their own default."""
+    target = getattr(call, "func", call)
+    if target in (call_cli, call_api):
+        return OPUS if strong else SONNET
+    return None
+
+
+NAMES = {"cli": "cli", "claude": "cli", "api": "api", "anthropic": "api", "openai": "openai", "codex": "codex",
+         "agy": "agy", "antigravity": "agy", "cmd": "cmd"}
+
+
+def pick(name: str = "auto", template: str | None = None) -> Caller:
+    """A backend by name (``cli``/``claude``, ``api``/``anthropic``, ``openai``, ``codex``, ``agy``, ``cmd``), or
+    ``auto``: ``OLHO_BACKEND``; the Claude Code CLI; ``ANTHROPIC_API_KEY``; ``OLHO_BASE_URL`` or ``OPENAI_API_KEY``; the
+    Codex CLI; the Antigravity CLI; ``OLHO_CMD``; the Anthropic SDK (an ``ant auth login`` profile)."""
     name = (name or "auto").strip().lower()
     if name == "auto":
-        name = os.getenv("OLHO_BACKEND", "").strip().lower() or ("cli" if claude_binary() else "api")
-    if name == "cli":
-        return call_cli
-    if name == "api":
-        return call_api
-    raise ValueError(f"unknown backend {name!r}: use auto, cli or api")
+        name = os.getenv("OLHO_BACKEND", "").strip().lower() or _detect()
+    if name not in NAMES:
+        raise ValueError(f"unknown backend {name!r}: use auto, {', '.join(sorted(set(NAMES)))}")
+    found = {"cli": call_cli, "api": call_api, "openai": call_openai, "codex": call_codex, "agy": call_agy}
+    if NAMES[name] == "cmd":
+        return partial(call_cmd, template=template or os.getenv("OLHO_CMD", "").strip() or None)
+    return found[NAMES[name]]
+
+
+def _detect() -> str:
+    if binary("claude"):
+        return "cli"
+    if os.getenv("ANTHROPIC_API_KEY", "").strip():
+        return "api"
+    if os.getenv("OLHO_BASE_URL", "").strip() or os.getenv("OPENAI_API_KEY", "").strip():
+        return "openai"
+    if binary("codex"):
+        return "codex"
+    if binary("agy"):
+        return "agy"
+    if os.getenv("OLHO_CMD", "").strip():
+        return "cmd"
+    if _has_anthropic_sdk():
+        return "api"
+    raise BackendError("no backend found to run the model: install an agent CLI (claude, codex, agy), set "
+                       "OLHO_BASE_URL/OPENAI_API_KEY or ANTHROPIC_API_KEY, or give a command with OLHO_CMD. Or let "
+                       "your own agent look: olho map / olho window / olho frame need no model.")

@@ -20,7 +20,7 @@ from PIL import Image, ImageDraw
 from olho import backends, index, sheets, transcript
 from olho.sheets import mmss, seconds
 
-OPUS, SONNET = "claude-opus-5-5", "claude-sonnet-5-5"
+OPUS, SONNET = backends.OPUS, backends.SONNET
 MAX_WINDOW, MAX_WINDOWS, MAX_ZOOM = 8.0, 16, 6
 
 SYSTEM = ("You watch videos through contact sheets of frames and answer only with the requested JSON. Look carefully "
@@ -96,17 +96,28 @@ def _caller(call, backend: str):
     return call or backends.pick(backend)
 
 
+def _add(total, cost):
+    """Costs add up while all are known; one unknown (a backend that does not report it) makes the total unknown."""
+    return None if total is None or cost is None else total + cost
+
+
+def money(cost) -> str:
+    return "cost unknown" if cost is None else f"US${cost:.3f}"
+
+
 def _labels(prefix: str, fs: list[tuple]) -> list:
     return [x for i, f in enumerate(fs) for x in (f"{prefix} {i + 1} of {len(fs)}:", f)]
 
 
-def ask(video, question: str, model: str = SONNET, effort: str = "low", rounds: int = 4, use_diary: bool = True, *,
+def ask(video, question: str, model: str | None = None, effort: str = "low", rounds: int = 4, use_diary: bool = True,
+        *,
         call=None, backend: str = "auto", cache: Path | None = None, transcript_file=None, lang: str | None = None,
         log=print) -> dict:
     """Round 1 sees the map of the whole video (or the diary, once it has been written), answers provisionally and
     asks for the windows that decide it; the next rounds see those windows up close (and full-size frames) and
     correct. It stops when the model asks for nothing more."""
     call = _caller(call, backend)
+    model = model or backends.default_model(call, strong=False)
     d = index.open_index(video, cache)
     folder = d["folder"] / f"ask_{time.strftime('%Y%m%d_%H%M%S')}"
     folder.mkdir(parents=True, exist_ok=True)
@@ -137,9 +148,9 @@ def ask(video, question: str, model: str = SONNET, effort: str = "low", rounds: 
                       "of an event is the first frame where it appears. Ask for other windows ONLY if some answer is "
                       "still not decided by what you saw; if everything is decided, return both lists empty.")
         r, c, s = call(system, blocks, prompt, S_ASK, model, effort, True)
-        cost, secs, answer = cost + c, secs + s, r["answers"]
+        cost, secs, answer = _add(cost, c), secs + s, r["answers"]
         record.append({"round": rnd, "cost": c, "seconds": round(s, 1), **r})
-        log(f"  round {rnd}: {s:.0f} s, US${c:.3f}, asked for {len(r['windows'])} window(s) and "
+        log(f"  round {rnd}: {s:.0f} s, {money(c)}, asked for {len(r['windows'])} window(s) and "
             f"{len(r['zoom'])} frame(s)")
         blocks = []
         for i, w in enumerate(r["windows"][:MAX_WINDOWS]):
@@ -160,7 +171,7 @@ def ask(video, question: str, model: str = SONNET, effort: str = "low", rounds: 
                 continue
         if not blocks:
             break
-    out = {"question": question, "answers": answer, "cost": round(cost, 3), "seconds": round(secs, 1),
+    out = {"question": question, "answers": answer, "cost": None if cost is None else round(cost, 3), "seconds": round(secs, 1),
            "frames_up_close": seen, "map_tokens": map_tokens, "rounds": record, "folder": str(folder)}
     (folder / "answer.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
     return out
@@ -191,6 +202,7 @@ def by_chunk(video, name: str, request: str, model: str, effort: str = "low", si
     """One call per chunk (``size`` s), ``workers`` at a time; joins the lines in ``<name>.json`` and ``.txt``. With
     ``start``/``end``, only that part of the video, and what falls outside it is left out."""
     call = _caller(call, backend)
+    model = model or backends.default_model(call, strong=name.startswith("find"))
     d = index.open_index(video, cache)
     words = transcript.words(video, transcript_file)
     folder = d["folder"] / name
@@ -217,7 +229,7 @@ def by_chunk(video, name: str, request: str, model: str, effort: str = "low", si
                     return
         done[a] = r["lines"]
         costs.append(c)
-        log(f"  {mmss(a)} to {mmss(b)}: {len(fs_)} frames, {len(r['lines'])} lines, {s:.0f} s, US${c:.3f}")
+        log(f"  {mmss(a)} to {mmss(b)}: {len(fs_)} frames, {len(r['lines'])} lines, {s:.0f} s, {money(c)}")
 
     began = time.monotonic()
     with ThreadPoolExecutor(max(1, workers)) as ex:
@@ -232,7 +244,7 @@ def by_chunk(video, name: str, request: str, model: str, effort: str = "low", si
     if (start or end) and pieces:
         lines = [x for x in lines if pieces[0][0] <= x["t"] <= pieces[-1][1]]
     lines.sort(key=lambda x: x["t"])
-    out = {"lines": lines, "cost": round(sum(costs), 3), "seconds": round(time.monotonic() - began, 1),
+    out = {"lines": lines, "cost": _total(costs), "seconds": round(time.monotonic() - began, 1),
            "chunks": len(done), "chunks_requested": len(pieces), "missing": [[a, b] for a, b in pieces if a not in done]}
     (d["folder"] / f"{name}.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
     (d["folder"] / f"{name}.txt").write_text("\n".join(f"{mmss(x['t'])} {x['d']}" for x in lines), encoding="utf-8")
@@ -240,12 +252,19 @@ def by_chunk(video, name: str, request: str, model: str, effort: str = "low", si
     return out
 
 
-def diary(video, model: str = SONNET, effort: str = "low", workers: int = 2, **k) -> dict:
+def _total(costs: list) -> float | None:
+    total = 0.0
+    for c in costs:
+        total = _add(total, c)
+    return None if total is None else round(total, 3)
+
+
+def diary(video, model: str | None = None, effort: str = "low", workers: int = 2, **k) -> dict:
     """The visual diary of the whole video (it stays cached; questions use it in place of the map)."""
     return by_chunk(video, "diary", P_DIARY, model, effort, 60.0, workers, (176, 99), **k)
 
 
-def find(video, what: str, model: str = OPUS, effort: str = "low", size: float = 150.0, workers: int = 2, *,
+def find(video, what: str, model: str | None = None, effort: str = "low", size: float = 150.0, workers: int = 2, *,
          start: float = 0.0, end: float = 0.0, **k) -> dict:
     """Every occurrence of ``what`` in the video (or only in ``[start, end)``, in a separate list), with its time."""
     name = "find_" + (re.sub(r"[^\w]+", "_", what.lower())[:40].strip("_") or "all")
@@ -305,7 +324,7 @@ def _find_list(folder: Path, name: str) -> Path:
     return found[0]
 
 
-def check(video, name: str, model: str = SONNET, effort: str = "low", workers: int = 2, per: int = 14, *,
+def check(video, name: str, model: str | None = None, effort: str = "low", workers: int = 2, per: int = 14, *,
           presence: bool = False, call=None, backend: str = "auto", cache: Path | None = None, transcript_file=None,
           lang: str | None = None, log=print) -> dict:
     """The close-up round of a list (from ``find``, or a file): each line gets a strip of close-up frames, a verdict
@@ -313,6 +332,7 @@ def check(video, name: str, model: str = SONNET, effort: str = "low", workers: i
     ``.txt`` with only what was confirmed, worst first; with ``presence`` (a list that is not of defects: is it on
     screen?), ``<list>_presence``, in video order."""
     call = _caller(call, backend)
+    model = model or backends.default_model(call, strong=False)
     d = index.open_index(video, cache)
     words = transcript.words(video, transcript_file)
     path = _find_list(d["folder"], name)
@@ -353,7 +373,7 @@ def check(video, name: str, model: str = SONNET, effort: str = "low", workers: i
         vote = votes.get(n, {})
         x.update({k: vote.get(k) for k in (("v", "note") if presence else ("v", "sev", "note"))})
         x["t_seen"] = _instant(vote.get("t"), x["t"])
-    out = {"lines": lines, "cost": round(sum(costs), 3), "seconds": round(time.monotonic() - began, 1)}
+    out = {"lines": lines, "cost": _total(costs), "seconds": round(time.monotonic() - began, 1)}
     target = d["folder"] / f"{path.stem}_{'presence' if presence else 'checked'}"
     target.with_suffix(".json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
 

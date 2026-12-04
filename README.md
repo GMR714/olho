@@ -1,8 +1,12 @@
 # olho
 
 **Let an AI agent watch a whole video.** olho ("eye" in Portuguese) indexes a video without AI, lays the frames that
-matter out as contact sheets with a timestamp on each one, and shows them to Claude in rounds: the whole video first,
+matter out as contact sheets with a timestamp on each one, and shows them to a model in rounds: the whole video first,
 then the moments it asks to see up close. It answers with exact timestamps.
+
+It does not care what you use: any agent (Claude Code, Codex, opencode, Gemini CLI, Antigravity, Cursor, and the rest
+that read skills) and any model (Claude, GPT, Gemini, or an open model on Ollama). Your agent can look at the sheets
+itself with nothing to configure, or olho can run the rounds with whatever model it finds installed.
 
 [Português](README.pt-BR.md)
 
@@ -63,37 +67,60 @@ uv tool install git+https://github.com/GMR714/olho
 # or: pip install "olho[api] @ git+https://github.com/GMR714/olho"
 ```
 
-The commands that call Claude use one of two backends:
+## Use it from your agent
 
-- **`cli`** (default when installed): [Claude Code](https://code.claude.com/docs/en/setup) with your own login. Each
-  call is isolated: no tools, none of your settings, CLAUDE.md, plugins or hooks, and no session saved.
-- **`api`**: the Anthropic Python SDK. Install with the `api` extra and sign in with `ant auth login` (or set
-  `ANTHROPIC_API_KEY`).
+The skill (`skills/olho/SKILL.md`, in the open Agent Skills format) teaches the agent when to use each command and how
+to read the sheets. Install it into every agent you have with:
 
-## Use it from Claude Code
-
-The repository is a Claude Code plugin and its own marketplace. The skill teaches the agent when to use each command
-and how to read the sheets:
-
-```
-/plugin install olho --marketplace GMR714/olho
+```bash
+npx skills add GMR714/olho
 ```
 
-or, in two steps, `/plugin marketplace add GMR714/olho` and `/plugin install olho@olho`. Then ask Claude about a video
-("what happens at 3:00 in demo.mp4?", "list every time the score changes in match.mp4"). Without the plugin, you can
-copy `skills/olho/` into `~/.claude/skills/`.
+It detects the agents installed (Claude Code, Codex, opencode, Gemini CLI, Antigravity, Cursor, Hermes and about 40
+more); add `-g` to install for your user instead of the current project. Terminal managers such as herdr just run
+those agents, so the skill works inside them too. For Claude Code there is also the plugin:
+`/plugin install olho --marketplace GMR714/olho`. An agent without skills can follow the same text: paste
+`skills/olho/SKILL.md` into its instructions file (`AGENTS.md`, `GEMINI.md`, ...).
+
+Then ask about a video ("what happens at 3:00 in demo.mp4?", "list every time the score changes in match.mp4").
+
+## Which model looks
+
+- **Your agent's own model** (nothing to set up): the agent runs `olho map`, opens the sheets, asks for close-ups
+  with `olho window` and `olho frame`, and answers. Any agent that can open an image file can do it.
+- **Any model through `olho ask`, `find`, `diary` and `check`**: `--backend auto` uses the first it finds.
+
+| backend | what it uses | how the images go |
+|---|---|---|
+| `cli` | the Claude Code CLI with your login | inside the request |
+| `api` | the Anthropic SDK (`pip install "olho[api]"`, `ant auth login` or `ANTHROPIC_API_KEY`) | inside the request |
+| `openai` | any OpenAI-compatible server at `OLHO_BASE_URL` (OpenAI, Gemini, OpenRouter, Ollama, LM Studio, vLLM), key in `OLHO_API_KEY` or `OPENAI_API_KEY`, model in `--model` or `OLHO_MODEL` | inside the request |
+| `codex` | the Codex CLI with your login | inside the request |
+| `agy` | the Antigravity CLI with your Google plan | files the agent opens |
+| `cmd` | any other CLI, by a template: `--cmd "mycli --image {images} --prompt-file {prompt_file}"` (or `OLHO_CMD`) | files, through `{images}` |
+
+The order of `auto`: `OLHO_BACKEND`, `claude`, `ANTHROPIC_API_KEY`, `OLHO_BASE_URL`/`OPENAI_API_KEY`, `codex`, `agy`,
+`OLHO_CMD`, the Anthropic SDK. Every call is isolated where the CLI allows it (no tools or a read-only sandbox, none of
+your settings, no session saved). Outside Claude, each answer is checked against the expected JSON schema and goes
+back once if it does not follow it. Examples:
+
+```bash
+OLHO_BASE_URL=http://localhost:11434/v1 olho ask demo.mp4 "..." --backend openai --model <a vision model>   # Ollama
+OLHO_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai OLHO_API_KEY=<key> olho ask demo.mp4 "..." --backend openai --model <a Gemini model>
+olho ask demo.mp4 "..." --backend codex
+```
 
 ## Commands
 
-No AI (any agent can read the images these write):
+No model (your agent reads the images these write):
 
 ```bash
-olho map    video.mp4                 # the map: contact sheets of the whole video, plus speech.txt
-olho window video.mp4 1:12 1:19       # a close-up sheet of every changed frame in a range
-olho frame  video.mp4 1:15.3          # one full-size frame, to read small text
+olho map    video.mp4                     # the map: contact sheets of the whole video, plus speech.txt
+olho window video.mp4 1:10-1:16 2:44-2:52 # a close-up sheet of every changed frame in each range
+olho frame  video.mp4 1:12.3 1:15.0       # full-size frames, to read small text
 ```
 
-With Claude:
+With a model:
 
 ```bash
 olho ask   video.mp4 "question 1; question 2"   # answers with timestamps and confidence
@@ -105,15 +132,17 @@ olho check video.mp4 "every time the score changes" [--presence]   # re-check ea
 `find` writes one line per occurrence; its times can be off by up to ~0.8 s. `check` puts a strip of close-up frames
 around each line, gives a verdict (is it a defect, or with `--presence`, is it on screen) and reads the exact instant.
 
-Common options: `--backend auto|cli|api`, `--model`, `--effort` (low by default), `--lang` (the language of the
+Common options: `--backend`, `--cmd`, `--model`, `--effort` (low by default), `--lang` (the language of the
 answers; by default the language of the question), `--transcript FILE`, `--cache-dir`, `--workers`, `--json`.
 
 | environment variable | what it does |
 |---|---|
 | `OLHO_CACHE` | where indexes, sheets and results go (default: the user cache folder) |
-| `OLHO_BACKEND` | `cli` or `api` when `--backend` is `auto` |
+| `OLHO_BACKEND` | the backend when `--backend` is `auto` |
+| `OLHO_BASE_URL`, `OLHO_API_KEY`, `OLHO_MODEL` | the OpenAI-compatible server, its key and model |
+| `OLHO_CMD` | a command template for any other CLI |
 | `OLHO_GPU=0` | never try CUDA decoding |
-| `OLHO_FFMPEG`, `OLHO_FFPROBE`, `OLHO_CLAUDE_BIN` | paths of the tools when they are not on PATH |
+| `OLHO_FFMPEG`, `OLHO_FFPROBE`, `OLHO_CLAUDE_BIN`, `OLHO_CODEX_BIN`, `OLHO_AGY_BIN` | paths of the tools when they are not on PATH |
 
 ## Python
 
@@ -124,16 +153,21 @@ out = olho.ask("video.mp4", "When does the logo first appear?")
 for a in out["answers"]:
     print(a["answer"], a["times"], a["confidence"])
 
-found = olho.find("video.mp4", "every goal", backend="api")
+found = olho.find("video.mp4", "every goal", backend="codex")
 print(found["file"])
 ```
 
 ## Models and cost
 
-Sonnet 5.5 by default, Opus 5.5 for `find` (it was measured to need it), both at low effort: more effort did not get
-more right once the right frames were in front of the model. Each command prints its cost. With the `cli` backend on
-a Claude subscription, the cost shown is the list price and the subscription is what gets spent. The `api` backend
-turns on the API's server-side fallback, so a request the model declines is re-run on a fallback model.
+With Claude: Sonnet 5.5 by default, Opus 5.5 for `find` (it was measured to need it), both at low effort: more effort
+did not get more right once the right frames were in front of the model. Other backends use their own default model
+unless `--model` says otherwise. The accuracy numbers above were measured with Claude; other models were checked on
+the example below, not measured on the full sets.
+
+Each command prints its cost when the backend reports it (the Claude backends); the others print "cost unknown". With
+the `cli` backend on a Claude subscription, the cost shown is the list price and the subscription is what gets spent.
+The `api` backend turns on the API's server-side fallback, so a request the model declines is re-run on a fallback
+model.
 
 ## Limits
 
