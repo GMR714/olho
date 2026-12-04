@@ -6,6 +6,19 @@ que ele pede para ver de perto. A resposta vem com o instante exato.
 
 [English](README.md)
 
+Uma rodada real num vídeo animado de 3 minutos, com a pergunta em português (o pedaço cortado está marcado com `…`):
+
+```
+$ olho ask video.mp4 "Em que instante aparece o carimbo TIER C?; O que está escrito no bilhete azul que aparece pouco antes do carimbo TIER C?" --transcript palavras.json --lang Portuguese
+…
+2 round(s), 14.0 s, US$0.057; sheets in …/olho/cache/video_…/ask_20261204_105421
+```
+
+Quem rodou esse comando foi o próprio Claude Code, com o plugin instalado, a partir da pergunta "em que instante
+aparece o carimbo TIER C e o que está escrito no bilhete azul que aparece pouco antes?". A resposta dele: o carimbo
+aparece aos 1:15,00 (aos 1:14,87 ainda não está), e o bilhete diz "NOTA MENTAL: CONFERIR O DEDO ANTES DE DANÇAR.". Os
+dois batem com os quadros.
+
 ## Por quê
 
 O jeito comum de um agente "assistir" a um vídeo é abrir um quadro por segundo, uma imagem por chamada de ferramenta.

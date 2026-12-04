@@ -6,6 +6,23 @@ then the moments it asks to see up close. It answers with exact timestamps.
 
 [Português](README.pt-BR.md)
 
+A real run on a 3-minute animated video (output trimmed where marked with `…`):
+
+```
+$ olho ask video.mp4 "1) At what instant does the note that says NOTA MENTAL appear, and what color is it? 2) At what instant does the TIER C stamp appear?" --transcript words.json
+  round 1: 7 s, US$0.033, asked for 3 window(s) and 4 frame(s)
+  round 2: 8 s, US$0.042, asked for 0 window(s) and 0 frame(s)
+- At what instant does the note that says NOTA MENTAL appear, and what color is it?
+  The note appears at 1:12.00, first as a translucent, tilted shape that is still fading in. By 1:12.13 it is
+  fully visible as a blue sticky note. … Its color is blue, with an orange folded corner.  [1:12.00] confidence high
+- At what instant does the TIER C stamp appear?
+  The TIER C stamp first appears at 1:15.00. … the frame at 1:14.87 doesn't have it. …  [1:15.00] confidence high
+2 round(s), 15.4 s, US$0.074; sheets in …/olho/cache/video_…/ask_20261204_104943
+```
+
+Round 1 read the whole video as 3 contact sheets and asked for 3 close-up windows and 4 full-size frames; round 2
+looked at them and settled both answers. Both timestamps match the frames.
+
 ## Why
 
 The usual way an agent "watches" a video is one frame per second, one image per tool call. It is slow, it costs a

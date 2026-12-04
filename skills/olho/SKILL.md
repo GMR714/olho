@@ -25,16 +25,16 @@ as Whisper's). For a YouTube video, `yt-dlp --write-auto-subs --sub-format json3
 
 ## Pick the command
 
-| the user wants | run | cost |
+| the user wants | run | measured |
 |---|---|---|
-| a question answered, with timestamps | `olho ask VIDEO "question 1; question 2"` | ~US$0.05-0.30, 2-3 calls |
-| every occurrence of something | `olho find VIDEO "what"` | ~US$0.05 per 150 s (Opus) |
-| a running description of the whole video | `olho diary VIDEO` | ~US$0.02 per minute |
-| to confirm a list of findings up close | `olho check VIDEO LIST` (`--presence` if the list is not of defects) | ~US$0.03 per 14 items |
-| to look with your own eyes | `olho map VIDEO`, then `olho window` / `olho frame` | no model call |
+| a question answered, with timestamps | `olho ask VIDEO "question 1; question 2"` | 2 questions, 3-min video: 2 rounds, 15 s, US$0.06-0.11; 17 questions, 25-min video: 29 s, US$0.31 |
+| every occurrence of something | `olho find VIDEO "what"` | one call per ~150 s of video |
+| a running description of the whole video | `olho diary VIDEO` | one call per ~60 s; a 19-min video read in chunks: US$0.16 (Sonnet), US$0.30 (Opus) |
+| to confirm a list of findings up close | `olho check VIDEO LIST` (`--presence` if the list is not of defects) | one call per 14 items |
+| to look with your own eyes | `olho map VIDEO`, then `olho window` / `olho frame` | no model call; index and map of a 3-min video: 12 s |
 
-Costs are list prices of Claude Sonnet 5.5 at low effort, measured on real videos; on a Claude subscription the CLI
-backend spends the subscription instead.
+Prices are list prices at low effort; on a Claude subscription the CLI backend spends the subscription instead. Every
+command prints what it cost.
 
 ### Questions: `olho ask`
 
