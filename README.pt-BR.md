@@ -28,14 +28,20 @@ de 15 quadros por segundo, já aparecendo aos 1:14,93 no vídeo de 30):
 
 | quem olha | como | resposta | tempo |
 |---|---|---|---|
-| Claude Sonnet 5.5 | `olho ask` (`cli`) | certa | 15 s |
+| Claude Sonnet 5.5 | `olho ask` (`cli`) | certa | 16 s |
 | Claude Code com o plugin, pergunta em português | escolheu a skill e rodou o `olho ask` | certa, leu o bilhete | 5 turnos |
-| Gemini (modelo padrão do Antigravity) | `olho ask --backend agy` | certa | 80 s |
+| Gemini (modelo padrão do Antigravity) | `olho ask --backend agy` | certa | 80-88 s |
 | Antigravity como agente, skill pelo `npx skills add` | rodou `olho map`, abriu as folhas, `olho window`, `olho frame` | certa, carimbo aos 1:14,93 | 169 s |
-| GPT (modelo padrão do Codex, esforço baixo e médio) | `olho ask --backend codex` | **errada** (1:20,40 e 2:07,53) | 17-19 s |
+| GPT-5.6 terra | `olho ask --backend codex --model gpt-5.6-terra` | perto: bilhete aos 1:12,47, carimbo aos 1:14,87 | 55 s |
+| GPT-6 luna (padrão do Codex num plano do ChatGPT, um modelo pequeno) | `olho ask --backend codex` | certa uma vez, 0,8 s atrasada uma vez, **errada** três vezes | 18-50 s |
 
-Com esse modelo do GPT o mapa foi lido errado, e as janelas de perto não corrigiram. A causa ainda não foi investigada;
-um palpite é como esse modelo reduz imagens grandes.
+O que deu errado com o GPT: as imagens chegam inteiras e em ordem, e os dois modelos leem certo os tempos de uma folha.
+A primeira versão errava porque o modelo se prendia ao primeiro bilhete azul que via (aos 0:25,8, outro bilhete) e o
+mantinha mesmo depois de a janela de perto mostrar outro texto. Desde então cada resposta diz o que os quadros mostram
+naquele instante, a rodada seguinte confere isso contra as janelas e procura outros candidatos, e pedir de novo uma
+janela já vista traz de volta o mapa inteiro. Com isso o GPT maior ficou a menos de meio segundo. O pequeno ainda liga
+o acontecimento ao tempo errado no mapa denso (o carimbo aos 1:20,4) e diz ler texto que não está lá: use um modelo mais
+forte.
 
 ## Por quê
 
@@ -88,7 +94,9 @@ npx skills add GMR714/olho
 
 Ele acha os agentes instalados (Claude Code, Codex, opencode, Gemini CLI, Antigravity, Cursor, Hermes e uns 40 outros);
 com `-g`, instala para o seu usuário em vez do projeto atual. Gerenciadores de terminal como o herdr só rodam esses
-agentes, então a skill funciona dentro deles também. No Claude Code há também o plugin:
+agentes, então a skill funciona dentro deles também. O opencode, por exemplo, lê sozinho `.agents/skills/` e
+`.claude/skills/`, e a ferramenta `read` dele entrega PNG e JPEG ao modelo como imagem: funciona com o modelo que você
+escolheu lá, desde que ele aceite imagem. No Claude Code há também o plugin:
 `/plugin install olho --marketplace GMR714/olho`. Um agente sem skills pode seguir o mesmo texto: cole o
 `skills/olho/SKILL.md` no arquivo de instruções dele (`AGENTS.md`, `GEMINI.md`...).
 

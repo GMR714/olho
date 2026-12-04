@@ -82,6 +82,15 @@ for the Claude backends; the others print it as unknown.
 The agent CLIs run isolated where they allow it: an empty working folder, read-only sandbox (`codex`), no user
 config (`codex --ignore-user-config`, `claude --setting-sources ""`), no session saved.
 
+What other models taught the `ask` rounds (one test video, the same two questions, December 2026):
+
+| what went wrong | what changed |
+|---|---|
+| A GPT model took the first blue note it saw for the one asked about and kept it after the close-up showed other text | every answer has `seen` (what the frames show at that instant); the next round checks it against the close-ups and asks for other candidates when it does not match |
+| The same model asked for the same windows round after round | a window already seen is not drawn again; the whole map comes back with a note to look somewhere else |
+| With Portuguese speech and Portuguese text on screen, Claude answered an English question in Portuguese and translated the question itself (13 runs of 14), even when told not to | the model first copies the question verbatim and names its language in English, then answers in it (3 of 3 in English) |
+| Two questions started in the same second wrote over each other's sheets | each question gets its own folder |
+
 ## Decisions
 
 | decision | why |

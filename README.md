@@ -32,14 +32,19 @@ the 15-fps index, first visible fading in at 1:14.93 in the 30-fps video):
 
 | who looks | how | answer | time |
 |---|---|---|---|
-| Claude Sonnet 5.5 | `olho ask` (`cli`) | right | 15 s |
+| Claude Sonnet 5.5 | `olho ask` (`cli`) | right | 16 s |
 | Claude Code with the plugin, question in Portuguese | it picked the skill and ran `olho ask` | right, note text read | 5 turns |
-| Gemini (Antigravity's default model) | `olho ask --backend agy` | right | 80 s |
+| Gemini (Antigravity's default model) | `olho ask --backend agy` | right | 80-88 s |
 | Antigravity as the agent, skill from `npx skills add` | it ran `olho map`, opened the sheets, `olho window`, `olho frame` | right, stamp at 1:14.93 | 169 s |
-| GPT (Codex's default model, low and medium effort) | `olho ask --backend codex` | **wrong** (1:20.40 and 2:07.53) | 17-19 s |
+| GPT-5.6 terra | `olho ask --backend codex --model gpt-5.6-terra` | close: note at 1:12.47, stamp at 1:14.87 | 55 s |
+| GPT-6 luna (Codex's default on a ChatGPT plan, a small model) | `olho ask --backend codex` | right once, 0.8 s late once, **wrong** three times | 18-50 s |
 
-With that GPT model the map was read wrong and the close-ups did not correct it. The cause was not investigated yet;
-one guess is how that model downsizes big images.
+What went wrong with GPT: the images arrive whole and in order, and both models read the times on a sheet right. The
+first version failed because the model anchored on the first blue note it saw (at 0:25.8, a different note) and kept
+it after the close-up showed other text. Since then every answer says what the frames show at that instant, the next
+round checks it against the close-ups and looks at other candidates, and asking again for a window already seen brings
+the whole map back. With that, the larger GPT got within half a second. The small one still ties events to the wrong
+timestamp on the dense map (the stamp at 1:20.4) and says it reads text that is not there: use a stronger model.
 
 ## Why
 
@@ -92,7 +97,9 @@ npx skills add GMR714/olho
 
 It detects the agents installed (Claude Code, Codex, opencode, Gemini CLI, Antigravity, Cursor, Hermes and about 40
 more); add `-g` to install for your user instead of the current project. Terminal managers such as herdr just run
-those agents, so the skill works inside them too. For Claude Code there is also the plugin:
+those agents, so the skill works inside them too. opencode, for one, reads `.agents/skills/` and `.claude/skills/` by
+itself and its `read` tool hands PNG and JPEG files to the model as images, so it works with whatever model you picked
+there, as long as that model accepts images. For Claude Code there is also the plugin:
 `/plugin install olho --marketplace GMR714/olho`. An agent without skills can follow the same text: paste
 `skills/olho/SKILL.md` into its instructions file (`AGENTS.md`, `GEMINI.md`, ...).
 
