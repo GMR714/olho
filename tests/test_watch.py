@@ -63,14 +63,6 @@ def test_a_question_sees_the_map_then_the_windows_it_asked_for(d):
     assert json.loads((Path(out["folder"]) / "answer.json").read_text(encoding="utf-8"))["cost"] == .02
 
 
-def test_the_answer_comes_in_the_language_of_the_question_unless_told(d):
-    ai = _ai({"answers": [], **EMPTY})
-    watch.ask("v.mp4", "q", "m", call=ai, **QUIET)
-    assert "the language of the question" in ai.made[0]["system"]
-    watch.ask("v.mp4", "q", "m", lang="Portuguese", call=ai, **QUIET)
-    assert "Portuguese" in ai.made[1]["system"]
-
-
 def test_with_the_diary_made_the_question_does_not_send_the_map(d):
     (d["folder"] / "diary.json").write_text(json.dumps({"lines": [{"t": 3.0, "d": "the puppet comes in"}]}),
                                             encoding="utf-8")
@@ -187,3 +179,66 @@ def test_an_unknown_cost_stays_unknown(d):
              {"answers": [], **EMPTY}, cost=None)
     assert watch.ask("v.mp4", "q", "m", call=ai, **QUIET)["cost"] is None
     assert watch.find("v.mp4", "x", "m", workers=1, call=_ai({"lines": []}, cost=None), **QUIET)["cost"] is None
+
+
+def test_each_answer_says_what_the_frames_show_and_round_2_checks_it(d):
+    item = watch.S_ASK["properties"]["answers"]["items"]
+    assert "seen" in item["required"]
+    ai = _ai({"answers": [{"question": "q", "answer": "a", "times": ["0:10"], "seen": "x", "confidence": "low"}],
+              "windows": [{"why": "w", "start": "0:09", "end": "0:12"}], "zoom": []},
+             {"answers": [], **EMPTY})
+    watch.ask("v.mp4", "q", "m", call=ai, **QUIET)
+    second = ai.made[1]["prompt"]
+    assert "copy" in second and "exactly" in second and "does not match" in second
+    assert "other candidates" in second
+
+
+def test_the_model_copies_the_question_and_names_its_language_before_answering(d):
+    # with a Portuguese speech and Portuguese text on screen, Claude answered an English question in Portuguese (and
+    # translated the question itself) in 13 of 14 runs, even when told not to; copying the question first and naming
+    # its language: 3 in 3 in English
+    assert watch.S_ASK["required"][:2] == ["question_copy", "language"]
+    assert list(watch.S_ASK["properties"])[:2] == ["question_copy", "language"]
+    ai = _ai({"answers": [{"question": "q", "answer": "a", "times": [], "seen": "", "confidence": "low"}],
+              "windows": [{"why": "w", "start": "0:09", "end": "0:12"}], "zoom": []},
+             {"answers": [], **EMPTY})
+    watch.ask("v.mp4", "q", "m", call=ai, **QUIET)
+    for made in ai.made:                    # right after the question, in every round
+        rule = made["prompt"].split("QUESTION(S):\nq\n", 1)[1].split("\n")[0]
+        assert "question_copy = the QUESTION(S) above, copied verbatim" in rule
+        assert "language = the language of question_copy, named in English" in rule
+        assert "language" not in made["system"]
+    ai = _ai({"answers": [], **EMPTY})
+    watch.ask("v.mp4", "q", "m", lang="Portuguese", call=ai, **QUIET)
+    assert "language = Portuguese" in ai.made[0]["prompt"]
+    assert "Write question, answer and seen in Portuguese" in ai.made[0]["prompt"]
+
+
+def test_asking_again_for_windows_already_seen_brings_back_the_map(d):
+    # a GPT model saw a wrong note in its window and then asked for the same windows three rounds in a row
+    win = {"why": "w", "start": "0:09", "end": "0:12"}
+    ai = _ai({"answers": [], "windows": [win], "zoom": []},
+             {"answers": [], "windows": [dict(win, start="0:09.5")], "zoom": []},
+             {"answers": [], **EMPTY})
+    out = watch.ask("v.mp4", "q", "m", call=ai, **QUIET)
+    assert len(ai.made) == 3
+    third = ai.made[2]["blocks"]
+    assert any(isinstance(b, str) and "already seen" in b and "OTHER candidates" in b for b in third)
+    assert any(isinstance(b, str) and b.startswith("Map sheet 1 of") for b in third)
+    assert not (Path(out["folder"]) / "r2_window01.jpg").exists()
+
+
+def test_with_the_diary_and_no_map_a_repeated_window_ends_the_rounds(d):
+    (d["folder"] / "diary.json").write_text(json.dumps({"lines": [{"t": 3.0, "d": "x"}]}), encoding="utf-8")
+    win = {"why": "w", "start": "0:09", "end": "0:12"}
+    ai = _ai({"answers": [], "windows": [win], "zoom": []}, {"answers": [], "windows": [win], "zoom": []})
+    watch.ask("v.mp4", "q", "m", call=ai, **QUIET)
+    assert len(ai.made) == 2
+
+
+def test_two_questions_in_the_same_second_keep_their_own_sheets(d, monkeypatch):
+    monkeypatch.setattr(watch.time, "strftime", lambda fmt: "20261204_154529")
+    ai = _ai({"answers": [], **EMPTY})
+    one = watch.ask("v.mp4", "q", "m", call=ai, **QUIET)["folder"]
+    two = watch.ask("v.mp4", "q", "m", call=ai, **QUIET)["folder"]
+    assert one != two and Path(one).name.startswith("ask_20261204_154529")

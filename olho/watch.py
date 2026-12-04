@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import re
 import subprocess
+import tempfile
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -23,8 +24,9 @@ from olho.sheets import mmss, seconds
 OPUS, SONNET = backends.OPUS, backends.SONNET
 MAX_WINDOW, MAX_WINDOWS, MAX_ZOOM = 8.0, 16, 6
 
-SYSTEM = ("You watch videos through contact sheets of frames and answer only with the requested JSON. Look carefully "
-          "before you state anything. Write every text field in {lang}.")
+SYSTEM_ASK = ("You watch videos through contact sheets of frames and answer only with the requested JSON. Look carefully "
+              "before you state anything.")
+SYSTEM = SYSTEM_ASK + " Write every text field in {lang}."
 HOW_MAP = ("The sheets are a MAP of the WHOLE video in thumbnails: every frame where something new happened, in "
            "reading order (left to right, top to bottom), with the time on top of each. Between two neighbors the "
            "screen stayed as in the first one. Time in red = the whole image changed (a cut); in green = the screen "
@@ -43,7 +45,8 @@ def _list(item) -> dict:
     return {"type": "array", "items": item}
 
 
-S_ASK = _obj(answers=_list(_obj(question=TEXT, answer=TEXT, times=_list(TEXT),
+S_ASK = _obj(question_copy=TEXT, language=TEXT,
+             answers=_list(_obj(question=TEXT, answer=TEXT, times=_list(TEXT), seen=TEXT,
                                 confidence={"type": "string", "enum": ["high", "medium", "low"]})),
              windows=_list(_obj(why=TEXT, start=TEXT, end=TEXT)), zoom=_list(TEXT))
 S_LINES = _obj(lines=_list(_obj(t=TEXT, d=TEXT)))
@@ -119,9 +122,9 @@ def ask(video, question: str, model: str | None = None, effort: str = "low", rou
     call = _caller(call, backend)
     model = model or backends.default_model(call, strong=False)
     d = index.open_index(video, cache)
-    folder = d["folder"] / f"ask_{time.strftime('%Y%m%d_%H%M%S')}"
-    folder.mkdir(parents=True, exist_ok=True)
-    system = (f"{_system(lang, 'the language of the question')}\n\nThe video is {mmss(d['dur'], 0)} long.\n\n"
+    # two questions in the same second (agents in parallel) must not write over each other's sheets
+    folder = Path(tempfile.mkdtemp(prefix=f"ask_{time.strftime('%Y%m%d_%H%M%S')}_", dir=d["folder"]))
+    system = (f"{SYSTEM_ASK}\n\nThe video is {mmss(d['dur'], 0)} long.\n\n"
               f"SPEECH with timestamps:\n{transcript.speech(transcript.words(video, transcript_file))}")
     diary_file = d["folder"] / "diary.json"
     if use_diary and diary_file.is_file():
@@ -132,38 +135,61 @@ def ask(video, question: str, model: str | None = None, effort: str = "low", rou
     else:
         fs = sheets.map_sheets(d)
         blocks, map_tokens = _labels("Map sheet", fs) + [HOW_MAP], sheets.tokens(f[1] for f in fs)
+    # the speech and the text on screen pulled the answers (and the question itself) into their language, even when
+    # told not to; copying the question first and naming its language kept them in the language of the question
+    rule = ("question_copy = the QUESTION(S) above, copied verbatim, without translating. language = "
+            + (f"{lang}. Write question, answer and seen in {lang}" if lang else
+               "the language of question_copy, named in English. Write question, answer and seen in that language")
+            + "; text copied from the screen stays as it is.")
     cost = secs = 0.0
-    seen, answer, record = 0, None, []
+    seen, answer, record, shown, map_blocks = 0, None, [], [], blocks
     for rnd in range(1, rounds + 1):
         if rnd == 1:
-            prompt = (f"QUESTION(S):\n{question}\n\nRound 1. Answer provisionally and ask for the WINDOWS you want to "
+            prompt = (f"QUESTION(S):\n{question}\n{rule}\n\nRound 1. Answer provisionally and ask for the WINDOWS you want to "
                       f"see up close (at most {MAX_WINDOWS}, each up to {MAX_WINDOW:.0f} s, times m:ss.d, with a "
                       "margin of 2 s before and 3 s after): the ones that decide the answer and the exact instant; if "
-                      "you do not know where it is, ask for more than one candidate. zoom = instants where you want a "
-                      f"big frame to read small text (at most {MAX_ZOOM}).")
+                      "you do not know where it is, or more than one place could match (several notes, several "
+                      "stamps), ask for a window on each candidate. zoom = instants where you want a big frame to "
+                      f"read small text (at most {MAX_ZOOM}). seen = what the map shows at the instant you give.")
         else:
-            prompt = (f"QUESTION(S):\n{question}\n\nRound {rnd}. The images are the windows you asked for. Your answer "
-                      f"from the previous round:\n{json.dumps(answer, ensure_ascii=False)}\n\nCorrect it by the images "
-                      "(they are worth more than the map) and give the exact instants read from the frames: the start "
-                      "of an event is the first frame where it appears. Ask for other windows ONLY if some answer is "
-                      "still not decided by what you saw; if everything is decided, return both lists empty.")
+            prompt = (f"QUESTION(S):\n{question}\n{rule}\n\nRound {rnd}. The images are the windows you asked for. Your answer "
+                      f"from the previous round:\n{json.dumps(answer, ensure_ascii=False)}\n\nCheck each answer "
+                      "against these images before keeping it: in seen, copy exactly what the close-up frames show at "
+                      "the instant you give, with any text on screen copied letter by letter. If what you see does not "
+                      "match the question (a different text, a different object), the previous answer is wrong: ask "
+                      "for windows on other candidates (where the speech or your earlier look suggests it could be) "
+                      "and lower the confidence. The images are "
+                      "worth more than the map. Give the exact instants read from the frames: the start of an event "
+                      "is the first frame where it appears. Ask for other windows ONLY if some answer is still not "
+                      "decided by what you saw; if everything is decided, return both lists empty.")
         r, c, s = call(system, blocks, prompt, S_ASK, model, effort, True)
         cost, secs, answer = _add(cost, c), secs + s, r["answers"]
         record.append({"round": rnd, "cost": c, "seconds": round(s, 1), **r})
         log(f"  round {rnd}: {s:.0f} s, {money(c)}, asked for {len(r['windows'])} window(s) and "
             f"{len(r['zoom'])} frame(s)")
-        blocks = []
+        blocks, again = [], []
         for i, w in enumerate(r["windows"][:MAX_WINDOWS]):
             try:
                 a, b = seconds(w["start"]), seconds(w["end"])
             except ValueError:
                 continue
-            b = min(b, a + MAX_WINDOW)
-            if b > a:
-                path, size, n = sheets.window(d, max(0.0, a), b, folder / f"r{rnd}_window{i + 1:02d}.jpg")
-                seen += n
-                blocks += [f"Window {i + 1} ({w['why']}), {mmss(a)} to {mmss(b)}: frames with something new, in "
-                           "reading order, with the time m:ss.cc:", (path, size)]
+            a, b = max(0.0, a), min(b, a + MAX_WINDOW)
+            if b <= a:
+                continue
+            if any(a >= x - 1 and b <= y + 1 for x, y in shown):
+                again.append(f"{mmss(a)} to {mmss(b)}")
+                continue
+            shown.append((a, b))
+            path, size, n = sheets.window(d, a, b, folder / f"r{rnd}_window{i + 1:02d}.jpg")
+            seen += n
+            blocks += [f"Window {i + 1} ({w['why']}), {mmss(a)} to {mmss(b)}: frames with something new, in "
+                       "reading order, with the time m:ss.cc:", (path, size)]
+        if again and not blocks and not r["zoom"] and map_blocks:
+            # a model stuck on its first candidate asks for the same windows round after round: show it the whole
+            # video again so it can look somewhere else
+            blocks = [f"You asked again only for windows you have already seen ({', '.join(again)}); they are not "
+                      "sent again. Here is the MAP of the whole video again: look in it for OTHER candidates and ask "
+                      "for windows there. If there is none, keep your answer and lower the confidence."] + map_blocks
         for i, t in enumerate(r["zoom"][:MAX_ZOOM]):
             try:
                 blocks += [f"Full frame at {t}:", sheets.full_frame(video, seconds(t), folder / f"r{rnd}_frame{i + 1}.jpg")]
