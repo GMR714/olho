@@ -5,13 +5,14 @@ build-backend = "hatchling.build"
 [project]
 name = "olho"
 version = "0.1.0"
-description = "Let an AI agent watch a whole video: index the changes, read contact sheets, zoom where it matters."
+description = "Let any AI agent watch a whole video: every frame that changes, on contact sheets, with exact timestamps."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.10"
 authors = [{ name = "GMR714" }]
-keywords = ["video", "ai", "agent", "claude", "vision", "contact-sheet", "video-analysis"]
+keywords = ["video", "ai", "agent", "agent-skills", "claude", "gpt", "gemini", "llm", "multimodal", "vision",
+            "contact-sheet", "video-analysis", "video-understanding"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Environment :: Console",
@@ -42,7 +43,8 @@ Issues = "https://github.com/GMR714/olho/issues"
 packages = ["olho"]
 
 [tool.hatch.build.targets.sdist]
-include = ["olho", "tests", "skills", ".claude-plugin", "docs", "README.md", "README.pt-BR.md", "LICENSE"]
+include = ["olho", "tests", "skills", "examples", ".claude-plugin", "docs", "README.md", "README.pt-BR.md", "LICENSE"]
+exclude = ["docs/media"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

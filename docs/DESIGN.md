@@ -90,6 +90,7 @@ What other models taught the `ask` rounds (one test video, the same two question
 | The same model asked for the same windows round after round | a window already seen is not drawn again; the whole map comes back with a note to look somewhere else |
 | With Portuguese speech and Portuguese text on screen, Claude answered an English question in Portuguese and translated the question itself (13 runs of 14), even when told not to | the model first copies the question verbatim and names its language in English, then answers in it (3 of 3 in English) |
 | Two questions started in the same second wrote over each other's sheets | each question gets its own folder |
+| Every sheet was shrunk to 1568 px (the limit of older models) and the thin arrows vanished from the 160x90 thumbnails: 76% of the 125 events of a 19-min video found | sheets go whole up to 2576 px and 3.75 MP, the limit of current Claude models: 87% |
 
 ## Decisions
 
