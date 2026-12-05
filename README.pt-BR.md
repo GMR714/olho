@@ -2,11 +2,15 @@
 
 # olho
 
-**Deixe qualquer agente de IA assistir a um vídeo inteiro.**
+### Entendimento de vídeo agêntico. Open source, plug and play.
 
-O olho mostra ao modelo todo quadro em que algo muda, em poucas folhas com o tempo em cima de cada quadro, e deixa
-o modelo ver de perto os momentos que quiser. A resposta vem com o instante exato. Funciona com Claude, GPT e
-Gemini, de qualquer agente que leia skills.
+**Deixe qualquer agente de IA assistir a um vídeo inteiro.** O olho mostra ao modelo todo quadro em que algo muda, em
+poucas folhas com o tempo em cima de cada quadro, e deixa o modelo ver de perto os momentos que quiser. A resposta vem
+com o instante exato. Funciona com Claude, GPT e Gemini, de qualquer agente que leia skills.
+
+**Acerta mais que um quadro por segundo** (87% contra 53% dos eventos da tela) **e pesa muito menos que mandar
+quadros**: um vídeo inteiro de 4 minutos vira uma imagem de uns 2.000 tokens, onde um quadro 720p por segundo daria
+uns 290.000.
 
 [![Licença: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
@@ -37,17 +41,19 @@ momentos que importam e responde com o instante que leu nos quadros.
 |---|---|---|
 | um vídeo animado de 19 min, 125 eventos com o tempo tirado do próprio projeto da edição | 66 achados (53%) | **109 achados (87%)** |
 | as transições dele (fusões, clarões, giros) | 2 de 44 | **38 de 44** |
-| um aviso que fica 0,27 s na tela de um vídeo de 4 min ([faça você mesmo](examples/needle/make_needle.py)) | "Não achei", 3 rodadas, 27 s | **2:37,67, texto lido**, 2 rodadas, 10 s |
+| um aviso que fica 0,27 s na tela de um vídeo de 4 min ([faça você mesmo](examples/needle/make_needle.py)) | "Não achei", 3 rodadas, 27 s, US$0,13 | **2:37,67, texto lido**, 2 rodadas, 11 s, US$0,02 |
 
 O mesmo modelo, o mesmo pedido e as mesmas folhas dos dois lados: só os quadros mudam. Medido em 5/12/2026 com esta
-versão; como, em [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
+versão; como, e os testes em que ela vai pior, em [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
 
-Do projeto em que o olho nasceu (uma versão anterior, com pedidos em português):
+Quanto custa mostrar ao modelo o vídeo inteiro da agulha (4 minutos):
 
-| tarefa | antes | olho |
+| | imagens | tokens de imagem |
 |---|---|---|
-| 17 perguntas sobre um vídeo de 25 min | o agente abrindo quadro por quadro: 92 turnos, 373 s, US$0,82 | **2 chamadas, 29 s, US$0,31**, as mesmas 17 certas |
-| os efeitos de um trecho de 64 s muito editado (122 efeitos) | um quadro por segundo: 48% vistos, 93 s, US$0,40 | **94% a 96% vistos, 21 s, US$0,16** |
+| um quadro 720p por segundo | 240 | uns 290.000 |
+| **o mapa do olho** | **1** | **1.936** |
+
+Depois o modelo pede de perto só os segundos de que precisa: na agulha, uma janela e um quadro inteiro.
 
 <img src="docs/media/needle.png" alt="O teste da agulha: os quadros que um quadro por segundo dá ao modelo, sem o aviso, ao lado dos quadros que o olho dá, com o aviso aos 2:37,67." width="860">
 
@@ -203,6 +209,8 @@ sobre um vídeo curto custa centavos; o `find` no vídeo de 19 minutos lá de ci
 - Texto pequeno só se lê numa janela ou num quadro em tamanho cheio, não no mapa.
 - Quem decide o que relatar ainda é o modelo: 87% não é 100%, e o `find` pode listar o que não está lá. O `check`
   relê cada linha de perto.
+- Muitas perguntas de uma vez custam precisão: dez perguntas sobre um vídeo de 25 minutos num `ask` só acertaram 13
+  de 17 detalhes. Pergunte poucas de cada vez.
 
 ## Desenvolver
 

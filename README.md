@@ -2,11 +2,14 @@
 
 # olho
 
-**Let any AI agent watch a whole video.**
+### Agentic video understanding. Open source, plug and play.
 
-olho shows a model every frame where something changes, laid out on a few contact sheets with the time on each one,
-and lets it zoom in on the moments it wants. Answers come with exact timestamps. Works with Claude, GPT and Gemini,
-from any agent that reads skills.
+**Let any AI agent watch a whole video.** olho shows a model every frame where something changes, laid out on a few
+contact sheets with the time on each one, and lets it zoom in on the moments it wants. Answers come with exact
+timestamps. Works with Claude, GPT and Gemini, from any agent that reads skills.
+
+**More accurate than one frame per second** (87% vs 53% of on-screen events) **and far lighter than sending frames**:
+a whole 4-minute video is one image of about 2,000 tokens, where one 720p frame per second would be about 290,000.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
@@ -36,17 +39,19 @@ see the moments that matter up close, and answers with the instant it read from 
 |---|---|---|
 | a 19-min animated video, 125 events timed from the edit's own project file | 66 found (53%) | **109 found (87%)** |
 | the transitions in it (fades, flashes, spins) | 2 of 44 | **38 of 44** |
-| a notification on screen for 0.27 s in a 4-min video ([make it yourself](examples/needle/make_needle.py)) | "Not found", 3 rounds, 27 s | **2:37.67, text read**, 2 rounds, 10 s |
+| a notification on screen for 0.27 s in a 4-min video ([make it yourself](examples/needle/make_needle.py)) | "Not found", 3 rounds, 27 s, US$0.13 | **2:37.67, text read**, 2 rounds, 11 s, US$0.02 |
 
 Same model, same prompt and same contact sheets on both sides: only the frames differ. Measured on 5 Dec 2026 with this
-version; how, in [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
+version; how, and the tests where it does worse, in [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
 
-From the project olho was built in (an earlier version, with Portuguese prompts):
+What it costs to show a model the whole needle video (4 minutes):
 
-| task | before | olho |
+| | images | image tokens |
 |---|---|---|
-| 17 questions about a 25-min video | the agent opening frames one by one: 92 turns, 373 s, US$0.82 | **2 calls, 29 s, US$0.31**, the same 17 right |
-| the edits of a 64-s heavily edited clip (122 effects) | one frame per second: 48% seen, 93 s, US$0.40 | **94-96% seen, 21 s, US$0.16** |
+| one 720p frame per second | 240 | about 290,000 |
+| **olho's map** | **1** | **1,936** |
+
+Then the model asks only for the seconds it needs up close: on the needle, one window and one full frame.
 
 <img src="docs/media/needle.png" alt="The needle test: the frames one frame per second gives the model, with no popup, next to the frames olho gives, with the popup at 2:37.67." width="860">
 
@@ -200,6 +205,8 @@ A question about a short video costs a few cents; `find` over the 19-minute vide
 - Small text is readable only in a window or a full-size frame, not in the map.
 - The model still decides what to report: 87% is not 100%, and `find` can list something that is not there. `check`
   re-reads each line up close.
+- Many questions at once cost precision: ten questions about a 25-minute video in one `ask` got 13 of 17 details
+  right. Ask a few at a time.
 
 ## Development
 

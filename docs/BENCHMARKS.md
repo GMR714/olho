@@ -50,13 +50,32 @@ second. When does it appear, and what exactly does it say?"
 | olho | 2:37.67, "Deploy key: K7-ZEBRA-42", confidence high | 2 | 10 s | US$0.020-0.035 |
 | one frame per second (same pipeline) | "Not found ... No popup appears." | 3 | 27 s | US$0.13 |
 
+## Image tokens for a whole video
+
+The needle video's map is one sheet of 2464x600 px: 1,936 image tokens, counted in 28x28-px patches (current Claude
+models top out at about 4,784 tokens for a 3.75-MP image, which is that count). One 720p frame is 46x26 = 1,196
+patches, so one frame per second of the same 4 minutes would be 240 images and about 287,000 tokens.
+
+## Ten questions about a 25-minute video
+
+A 25-minute review video (English, with subtitles) and ten questions about ten moments, worth 17 details (texts,
+numbers, sides, what moves) and 11 instants. Asked all at once:
+
+| | details right | instants within 0.5 s | time | list price |
+|---|---|---|---|---|
+| an agent opening frames itself, one tool call per image (30 Nov, Sonnet 5.5, medium effort) | 17 / 17 | 11 / 11 | 373 s, 92 turns | US$0.82 |
+| olho, first version (30 Nov, prompts in Portuguese, an answer field per question) | 17 / 17 | 11 / 11 | 29 s, 2 calls | US$0.31 |
+| **olho 0.1, this version** (5 Dec, `olho ask` with the ten questions in one text) | 13 / 17 | 8 / 11 | 107 s, 4 calls | US$0.77 |
+
+This version missed two of the ten moments in its first look at the map (the ATK values and the helmet photo), and
+placed one instant 1.2 s off. Its first look found 6 or 7 of the 10 places in four runs, with today's request and with
+the one before it, so the gap is not one prompt change. The first version gave the model a separate answer field for
+every question; a generic `ask` does not. Until that is closed: ask a few questions at a time.
+
 ## From the project olho was built in
 
 Measured from 30 Nov to 1 Dec 2026 with the first version (prompts in Portuguese):
 
-- **17 questions about a 25-minute video** (Claude Sonnet 5.5). An agent opening frames itself, one tool call per image:
-  92 turns, 373 s, US$0.82. olho (the map, then the windows the model asked for): 2 calls, 29 s, US$0.31, the same 17
-  answers right.
 - **The edits of a 64-second heavily edited clip** (Claude Opus 5.5): 122 effects labeled frame by frame at 30 fps
   before any model under test saw them. One frame per second: 59 (48%), 93 s, US$0.40. Only the frames that change:
-  115-117 (94-96%), 21 s, US$0.16.
+  115-117 (94-96%), 21 s, US$0.16. The command that reads edits stayed in that project; it is not in this package.
