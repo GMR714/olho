@@ -37,7 +37,9 @@ from pathlib import Path
 from typing import Any, Callable
 
 OPUS, SONNET = "claude-opus-5-5", "claude-sonnet-5-5"
-MAX_SIDE = 1568                     # the longest side the model uses: anything bigger is reduced
+# the most current Claude models take (Opus 4.7+, Sonnet 5+): anything bigger is reduced. At 1568 px (the older limit)
+# a 2560-px map sheet shrank to 61% and the thin arrows in its 160x90 thumbnails disappeared
+MAX_SIDE, MAX_PIXELS = 2576, 3_750_000
 MEDIA = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".gif": "image/gif"}
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
 MAX_TOKENS = 32000
@@ -63,15 +65,18 @@ class SchemaError(BackendError):
 
 
 def image_block(path) -> dict:
-    """An image as a request block; one bigger than ``MAX_SIDE`` is reduced (with transparency, as PNG)."""
+    """An image as a request block; one bigger than ``MAX_SIDE`` or ``MAX_PIXELS`` is reduced (with transparency, as
+    PNG)."""
     from PIL import Image
 
     path = Path(path)
     data, media = path.read_bytes(), MEDIA.get(path.suffix.lower(), "image/jpeg")
     try:
         with Image.open(io.BytesIO(data)) as im:
-            if max(im.size) > MAX_SIDE:
-                im.thumbnail((MAX_SIDE, MAX_SIDE))
+            w, h = im.size
+            scale = min(1.0, MAX_SIDE / max(w, h), (MAX_PIXELS / (w * h)) ** 0.5)
+            if scale < 1:
+                im.thumbnail((max(1, round(w * scale)), max(1, round(h * scale))))
                 out = io.BytesIO()
                 if im.mode in ("RGBA", "LA", "P"):
                     im.save(out, "PNG")

@@ -20,13 +20,29 @@ def _jpg(tmp_path, size=(320, 180), name="a.jpg"):
     return path
 
 
+def _sent(block):
+    return Image.open(io.BytesIO(base64.b64decode(block["source"]["data"])))
+
+
 def test_a_big_image_is_reduced_to_the_side_the_model_uses(tmp_path):
     block = backends.image_block(_jpg(tmp_path, (3000, 1000)))
     assert block["type"] == "image" and block["source"]["media_type"] == "image/jpeg"
-    with Image.open(io.BytesIO(base64.b64decode(block["source"]["data"]))) as im:
-        assert max(im.size) == backends.MAX_SIDE
+    with _sent(block) as im:
+        assert max(im.size) == backends.MAX_SIDE == 2576
     small = backends.image_block(_jpg(tmp_path, (320, 180), "b.jpg"))
     assert base64.b64decode(small["source"]["data"]) == (tmp_path / "b.jpg").read_bytes()
+
+
+def test_a_whole_map_sheet_goes_at_full_size(tmp_path):
+    # reduced to 1568 px (the limit of older models), the 160x90 thumbnails lost the thin arrows: 6 of 12 marks
+    # found in the first 2.5 min of a test video, with any model and any wording
+    sheet = _jpg(tmp_path, (2560, 1352), "map.jpg")
+    assert base64.b64decode(backends.image_block(sheet)["source"]["data"]) == sheet.read_bytes()
+
+
+def test_an_image_over_the_pixel_limit_is_reduced_to_it(tmp_path):
+    with _sent(backends.image_block(_jpg(tmp_path, (2500, 2500)))) as im:
+        assert im.size[0] * im.size[1] <= backends.MAX_PIXELS and max(im.size) > 1900
 
 
 def test_text_and_sheets_go_in_order_and_the_prompt_last(tmp_path):
