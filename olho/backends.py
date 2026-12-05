@@ -131,7 +131,9 @@ def claude_binary() -> str | None:
     return binary("claude")
 
 
-def claude_command(model: str, system: str, schema: dict, effort: str, max_turns: int = 3) -> list[str]:
+def claude_command(model: str, system_file, schema: dict, effort: str, max_turns: int = 3) -> list[str]:
+    """The ``claude -p`` command. The system prompt goes by file: with the speech of a long video it does not fit on a
+    Windows command line (32,767 characters)."""
     binary = claude_binary()
     if not binary:
         raise BackendError("the Claude Code CLI ('claude') is not on PATH: install it "
@@ -145,7 +147,7 @@ def claude_command(model: str, system: str, schema: dict, effort: str, max_turns
            "--no-session-persistence",
            "--strict-mcp-config",
            "--setting-sources", "",          # none of the user's settings: CLAUDE.md, plugins, skills, hooks
-           "--system-prompt", system,
+           "--system-prompt-file", str(system_file),
            "--json-schema", json.dumps(schema, ensure_ascii=False)]
     if effort:
         cmd += ["--effort", effort]
@@ -178,15 +180,20 @@ def _result(stdout: str) -> dict:
 
 def call_cli(system: str, blocks, prompt: str, schema: dict, model: str, effort: str, cache: bool, *,
              run=subprocess.run, timeout: int = 900) -> tuple[dict, float, float]:
-    cmd = claude_command(model, system, schema, effort)
     message = json.dumps({"type": "user", "message": {"role": "user", "content": content(blocks, prompt)}},
                          ensure_ascii=False)
     workdir = Path(tempfile.gettempdir()) / "olho_claude"
     workdir.mkdir(parents=True, exist_ok=True)
-    began = time.monotonic()
-    done = run(cmd, input=message + "\n", capture_output=True, text=True, encoding="utf-8", errors="replace",
-               timeout=timeout, cwd=str(workdir), env=child_env(cache))
-    seconds = round(time.monotonic() - began, 1)
+    with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".txt", dir=workdir, delete=False) as f:
+        f.write(system)                     # one file per call: chunks run in parallel
+    try:
+        cmd = claude_command(model, f.name, schema, effort)
+        began = time.monotonic()
+        done = run(cmd, input=message + "\n", capture_output=True, text=True, encoding="utf-8", errors="replace",
+                   timeout=timeout, cwd=str(workdir), env=child_env(cache))
+        seconds = round(time.monotonic() - began, 1)
+    finally:
+        Path(f.name).unlink(missing_ok=True)
     try:
         body = _result(done.stdout)
     except BackendError:

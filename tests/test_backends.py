@@ -4,6 +4,7 @@ import base64
 import io
 import json
 import subprocess
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -54,11 +55,12 @@ def test_text_and_sheets_go_in_order_and_the_prompt_last(tmp_path):
 
 def test_the_cli_call_is_isolated_and_has_no_tools(monkeypatch):
     monkeypatch.setattr(backends, "claude_binary", lambda: "claude")
-    cmd = backends.claude_command("claude-sonnet-5-5", "SYS", SCHEMA, "low")
+    cmd = backends.claude_command("claude-sonnet-5-5", "sys.txt", SCHEMA, "low")
     joined = " ".join(cmd)
     assert cmd[:2] == ["claude", "-p"] and cmd[cmd.index("--tools") + 1] == ""
     assert cmd[cmd.index("--setting-sources") + 1] == "" and "--no-session-persistence" in cmd
-    assert "--strict-mcp-config" in cmd and cmd[cmd.index("--system-prompt") + 1] == "SYS"
+    assert "--strict-mcp-config" in cmd and cmd[cmd.index("--system-prompt-file") + 1] == "sys.txt"
+    assert "--system-prompt" not in cmd
     assert cmd[cmd.index("--input-format") + 1] == "stream-json" and "--verbose" in cmd
     assert json.loads(cmd[cmd.index("--json-schema") + 1]) == SCHEMA and "--effort low" in joined
     assert cmd[cmd.index("--model") + 1] == "claude-sonnet-5-5"
@@ -94,6 +96,22 @@ def test_the_cli_call_sends_one_stream_json_message_and_reads_the_result(tmp_pat
     message = json.loads(sent["input"].strip())
     assert message["type"] == "user" and [b["type"] for b in message["message"]["content"]] == ["text", "image", "text"]
     assert sent["env"]["DISABLE_PROMPT_CACHING"] == "1" and sent["timeout"] > 0
+
+
+def test_a_long_system_prompt_goes_by_file_not_on_the_command_line(tmp_path, monkeypatch):
+    # the speech of a 25-min video passed the 32,767-character limit of a Windows command line (WinError 206)
+    monkeypatch.setattr(backends, "claude_binary", lambda: "claude")
+    system, seen = "SPEECH " * 8000, {}
+
+    def run(cmd, **k):
+        path = cmd[cmd.index("--system-prompt-file") + 1]
+        seen.update(length=len(subprocess.list2cmdline(cmd)), text=Path(path).read_text(encoding="utf-8"), path=path)
+        return subprocess.CompletedProcess(cmd, 0, _stream(
+            {"type": "result", "subtype": "success", "is_error": False, "structured_output": {"x": "ok"}}), "")
+
+    backends.call_cli(system, [], "P", SCHEMA, "m", "low", False, run=run)
+    assert seen["text"] == system and seen["length"] < 8000
+    assert not Path(seen["path"]).exists()              # the file is removed after the call
 
 
 def test_the_cli_answer_in_text_is_still_read(tmp_path, monkeypatch):
