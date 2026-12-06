@@ -50,6 +50,30 @@ second. When does it appear, and what exactly does it say?"
 | olho | 2:37.67, "Deploy key: K7-ZEBRA-42", confidence high | 2 | 10 s | US$0.020-0.035 |
 | one frame per second (same pipeline) | "Not found ... No popup appears." | 3 | 27 s | US$0.13 |
 
+## The needle against Gemini's own video understanding
+
+Gemini takes a video in two ways: by default it samples one frame per second, and in its agentic mode
+(`"processing": "agentic"` on the video, in the Interactions API) the model runs its own tools over the video before
+it answers. Same needle video, same question and the same model on every row, `gemini-3.5-flash-lite`; olho reaches
+it through Gemini's OpenAI-compatible endpoint with the `openai` backend. Run it yourself with
+[`examples/needle/gemini_needle.py`](../examples/needle/gemini_needle.py) (`default`, `agentic` or `olho`).
+Measured on 5 Dec 2026:
+
+| | right | what it answered | tokens Gemini reported | time, request to answer |
+|---|---|---|---|---|
+| Gemini, default video input (one frame per second) | 0 of 3 | a "typo" or a "flash" at 0:26-0:29, on the Hiring slide | 15,892-15,921 | 11-32 s |
+| Gemini, agentic video mode | 0 of 2 | when each bullet of the slides comes in; no popup | 102,123 (5 tool calls) and 1,171,470 (21 tool calls) | 23 s and 215 s |
+| **olho, same model** | **5 of 5** | **2:37.67, "Deploy key: K7-ZEBRA-42"** | **about 4,400** | **9-11 s from scratch, indexing included** |
+
+That is 23 to 264 times fewer tokens than the agentic mode, and 2 to 20 times faster. In olho's first round the model
+sees a red mark in the map at about 2:37 and asks for that window; in the second it reads the text up close. Two of
+the five olho runs started with no index (10.9 s through the CLI, 9.1 s through the script); the other three reused
+it and spent 3.9-5.2 s in the model.
+
+What this does not show: it is one test with the smallest Gemini model, a handful of runs. A bigger model may do
+better on any row. Most of the agentic mode's tokens were billed as cached (1,036,676 of the 1,171,470), and cached
+tokens cost less, so in dollars the gap is smaller than in tokens.
+
 ## Image tokens for a whole video
 
 The needle video's map is one sheet of 2464x600 px: 1,936 image tokens, counted in 28x28-px patches (current Claude

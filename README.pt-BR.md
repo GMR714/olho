@@ -1,22 +1,32 @@
 <div align="center">
 
+<img src="docs/media/hero.png" alt="olho: entendimento de vídeo agêntico para qualquer modelo. 87% contra 53% dos eventos da tela achados. 5 de 5 contra 0 de 5 numa agulha de 0,27 segundo, contra os dois modos de vídeo do próprio Gemini no mesmo modelo, com 23 a 264 vezes menos tokens e 2 a 20 vezes mais rápido que o modo agêntico. Open source, MIT, plug and play." width="900">
+
 # olho
 
 ### Entendimento de vídeo agêntico. Open source, plug and play.
 
-**Deixe qualquer agente de IA assistir a um vídeo inteiro.** O olho mostra ao modelo todo quadro em que algo muda, em
-poucas folhas com o tempo em cima de cada quadro, e deixa o modelo ver de perto os momentos que quiser. A resposta vem
-com o instante exato. Funciona com Claude, GPT e Gemini, de qualquer agente que leia skills.
+**Seu agente de IA não assiste vídeo. Ele pega um quadro por segundo e chuta.** O olho mostra ao modelo todo quadro
+em que algo muda, em poucas folhas com o tempo em cima de cada quadro, e deixa o modelo ver de perto os momentos que
+quiser. A resposta vem com o instante exato. Qualquer modelo, qualquer agente.
 
-**Acerta mais que um quadro por segundo** (87% contra 53% dos eventos da tela) **e pesa muito menos que mandar
-quadros**: um vídeo inteiro de 4 minutos vira uma imagem de uns 2.000 tokens, onde um quadro 720p por segundo daria
-uns 290.000.
+</div>
+
+- **Acerta mais:** 87% dos eventos da tela achados, contra 53% de um quadro por segundo. Mesmo modelo, mesmo pedido.
+- **Ganha do vídeo agêntico do Gemini no próprio modelo do Gemini:** 5 de 5 contra 0 de 5 numa agulha de 0,27 s, com
+  23 a 264 vezes menos tokens e de 2 a 20 vezes mais rápido. [O teste](#contra-o-vídeo-agêntico-do-próprio-gemini).
+- **Leve:** um vídeo inteiro de 4 minutos vira uma imagem de 1.936 tokens. Um quadro 720p por segundo daria uns
+  287.000.
+- **Plug and play:** `npx skills add GMR714/olho` instala em mais de 70 agentes de código. Claude, GPT, Gemini ou um
+  modelo local. MIT.
+
+<div align="center">
 
 [![Licença: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
 [![Agent Skill](https://img.shields.io/badge/agent%20skill-npx%20skills%20add%20GMR714%2Folho-black)](#usar-pelo-seu-agente)
 
-<img src="docs/media/demo.gif" alt="Um aviso fica 0,27 s na tela de um vídeo de 4 minutos. Com um quadro por segundo, o modelo diz que não achou nada; com o olho, dá o instante, 2:37,67, e lê o texto." width="860">
+<img src="docs/media/launch.gif" alt="O vídeo de lançamento: um aviso pisca 0,27 s num vídeo de 4 minutos; os modos padrão e agêntico do Gemini não acham, o olho no mesmo modelo acha aos 2:37,67 e lê o texto; depois como funcionam o mapa e as janelas de perto, o resultado de 87% contra 53% e a linha de instalação." width="860">
 
 [English](README.md)
 
@@ -35,7 +45,7 @@ momentos que importam e responde com o instante que leu nos quadros.
 
 ## Resultados
 
-<img src="docs/media/bench.png" alt="Eventos achados num vídeo de 19 minutos: olho 87% (109 de 125), um quadro por segundo 53% (66). Transições 86% contra 5%, marcações 87% contra 82%, fotos em moldura 88% contra 77%." width="860">
+<img src="docs/media/x_bench.png" alt="O olho acha 87% de 125 eventos da tela num vídeo animado real de 19 minutos; um quadro por segundo, 53%. Transições 38 de 44 contra 2 de 44, marcações 33 de 38 contra 31, fotos em moldura 38 de 43 contra 33. Mesmo modelo, Claude Opus 5.5, mesmo pedido, mesmas folhas." width="860">
 
 | teste | um quadro por segundo | olho |
 |---|---|---|
@@ -50,12 +60,28 @@ Quanto custa mostrar ao modelo o vídeo inteiro da agulha (4 minutos):
 
 | | imagens | tokens de imagem |
 |---|---|---|
-| um quadro 720p por segundo | 240 | uns 290.000 |
+| um quadro 720p por segundo | 240 | uns 287.000 |
 | **o mapa do olho** | **1** | **1.936** |
 
 Depois o modelo pede de perto só os segundos de que precisa: na agulha, uma janela e um quadro inteiro.
 
-<img src="docs/media/needle.png" alt="O teste da agulha: os quadros que um quadro por segundo dá ao modelo, sem o aviso, ao lado dos quadros que o olho dá, com o aviso aos 2:37,67." width="860">
+## Contra o vídeo agêntico do próprio Gemini
+
+O Gemini recebe vídeo também num modo agêntico, em que o modelo roda as ferramentas dele sobre o vídeo antes de
+responder. A mesma agulha, a mesma pergunta e o mesmo modelo, `gemini-3.5-flash-lite`, em todas as linhas; o olho fala
+com ele pelo endpoint do Gemini compatível com a OpenAI.
+
+<img src="docs/media/x_needle.png" alt="Um aviso fica 0,27 s na tela aos 2:37,63 de um vídeo de 4 minutos. No mesmo modelo do Gemini, a entrada de vídeo padrão dele errou em 3 de 3 rodadas e o modo agêntico de vídeo em 2 de 2; o olho acertou em 5 de 5, com uns 4.400 tokens, em 9 a 11 s." width="860">
+
+| mesmo modelo, mesma pergunta | acertou | tokens que o Gemini contou | tempo, do pedido à resposta |
+|---|---|---|---|
+| Gemini, entrada de vídeo padrão (um quadro por segundo) | 0 de 3 | uns 15.900 | 11-32 s |
+| Gemini, modo agêntico de vídeo | 0 de 2 | 102.123 e 1.171.470 | 23 s e 215 s |
+| **olho** | **5 de 5** | **uns 4.400** | **9-11 s, com a indexação** |
+
+Um teste pequeno, no menor modelo do Gemini; rode com a sua chave:
+[`examples/needle/gemini_needle.py`](examples/needle/gemini_needle.py). Método e ressalvas em
+[docs/BENCHMARKS.md](docs/BENCHMARKS.md#the-needle-against-geminis-own-video-understanding).
 
 ## Experimente
 
@@ -87,7 +113,7 @@ ler as folhas. Para instalar em todos os agentes que você tem:
 npx skills add GMR714/olho
 ```
 
-Ele acha os agentes instalados (Claude Code, Codex, opencode, Gemini CLI, Antigravity, Cursor e uns 40 outros); com
+Ele acha os agentes instalados (Claude Code, Codex, opencode, Gemini CLI, Antigravity, Cursor e uns 70 outros); com
 `-g`, instala para o seu usuário em vez do projeto atual. O opencode, por exemplo, lê sozinho `.agents/skills/` e
 `.claude/skills/`, e a ferramenta `read` dele entrega PNG e JPEG ao modelo como imagem: funciona com o modelo que você
 escolheu lá, desde que ele aceite imagem. Gerenciadores de terminal como o herdr só rodam esses agentes, então a skill

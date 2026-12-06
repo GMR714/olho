@@ -1,21 +1,31 @@
 <div align="center">
 
+<img src="docs/media/hero.png" alt="olho: agentic video understanding for any model. 87% vs 53% of on-screen events found. 5 of 5 vs 0 of 5 on a 0.27-second needle against Gemini's own video modes on the same model, with 23 to 264 times fewer tokens and 2 to 20 times faster than its agentic mode. Open source, MIT, plug and play." width="900">
+
 # olho
 
 ### Agentic video understanding. Open source, plug and play.
 
-**Let any AI agent watch a whole video.** olho shows a model every frame where something changes, laid out on a few
-contact sheets with the time on each one, and lets it zoom in on the moments it wants. Answers come with exact
-timestamps. Works with Claude, GPT and Gemini, from any agent that reads skills.
+**Your AI agent doesn't watch video. It samples one frame per second and guesses.** olho shows the model every frame
+where something changes, laid out on a few contact sheets with the time on each one, and lets it zoom in on the
+moments it wants. Answers come with exact timestamps. Any model, any agent.
 
-**More accurate than one frame per second** (87% vs 53% of on-screen events) **and far lighter than sending frames**:
-a whole 4-minute video is one image of about 2,000 tokens, where one 720p frame per second would be about 290,000.
+</div>
+
+- **More accurate:** 87% of on-screen events found, against 53% for one frame per second. Same model, same prompt.
+- **Beats Gemini's agentic video on Gemini's own model:** 5 of 5 against 0 of 5 on a 0.27-s needle, with 23 to 264
+  times fewer tokens and 2 to 20 times faster. [The test](#against-geminis-own-agentic-video).
+- **Light:** a whole 4-minute video is one image of 1,936 tokens. One 720p frame per second would be about 287,000.
+- **Plug and play:** `npx skills add GMR714/olho` puts it into 70+ coding agents. Claude, GPT, Gemini or a local
+  model. MIT.
+
+<div align="center">
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
 [![Agent Skill](https://img.shields.io/badge/agent%20skill-npx%20skills%20add%20GMR714%2Folho-black)](#use-it-from-your-agent)
 
-<img src="docs/media/demo.gif" alt="A notification is on screen for 0.27 s of a 4-minute video. Sampling one frame per second, the model says it found nothing; with olho it gives the instant, 2:37.67, and reads the text." width="860">
+<img src="docs/media/launch.gif" alt="The launch video: a notification flashes for 0.27 s in a 4-minute video; Gemini's default and agentic video modes miss it, olho on the same model finds it at 2:37.67 and reads it; then how the map and the close-up windows work, the 87% vs 53% result, and the install line." width="860">
 
 [Português](README.pt-BR.md)
 
@@ -33,7 +43,7 @@ see the moments that matter up close, and answers with the instant it read from 
 
 ## Results
 
-<img src="docs/media/bench.png" alt="Events found in a 19-minute video: olho 87% (109 of 125), one frame per second 53% (66). Transitions 86% vs 5%, marks 87% vs 82%, framed photos 88% vs 77%." width="860">
+<img src="docs/media/x_bench.png" alt="olho finds 87% of 125 on-screen events in a real 19-minute animated video, one frame per second 53%. Transitions 38 of 44 against 2 of 44, drawn marks 33 of 38 against 31, framed photos 38 of 43 against 33. Same model, Claude Opus 5.5, same prompt, same contact sheets." width="860">
 
 | test | one frame per second | olho |
 |---|---|---|
@@ -48,12 +58,28 @@ What it costs to show a model the whole needle video (4 minutes):
 
 | | images | image tokens |
 |---|---|---|
-| one 720p frame per second | 240 | about 290,000 |
+| one 720p frame per second | 240 | about 287,000 |
 | **olho's map** | **1** | **1,936** |
 
 Then the model asks only for the seconds it needs up close: on the needle, one window and one full frame.
 
-<img src="docs/media/needle.png" alt="The needle test: the frames one frame per second gives the model, with no popup, next to the frames olho gives, with the popup at 2:37.67." width="860">
+## Against Gemini's own agentic video
+
+Gemini can take a video in an agentic mode, where the model runs its own tools over the video before it answers. Same
+needle, same question and the same model, `gemini-3.5-flash-lite`, on every row; olho talks to it through Gemini's
+OpenAI-compatible endpoint.
+
+<img src="docs/media/x_needle.png" alt="A popup is on screen for 0.27 s at 2:37.63 of a 4-minute video. On the same Gemini model, its default video input was wrong in 3 of 3 runs and its agentic video mode wrong in 2 of 2; olho was right in 5 of 5, about 4,400 tokens, 9 to 11 s." width="860">
+
+| same model, same question | right | tokens Gemini reported | time, request to answer |
+|---|---|---|---|
+| Gemini, default video input (one frame per second) | 0 of 3 | about 15,900 | 11-32 s |
+| Gemini, agentic video mode | 0 of 2 | 102,123 and 1,171,470 | 23 s and 215 s |
+| **olho** | **5 of 5** | **about 4,400** | **9-11 s, indexing included** |
+
+One small test, with the smallest Gemini model; run it with your own key:
+[`examples/needle/gemini_needle.py`](examples/needle/gemini_needle.py). Method and caveats in
+[docs/BENCHMARKS.md](docs/BENCHMARKS.md#the-needle-against-geminis-own-video-understanding).
 
 ## Try it
 
@@ -85,7 +111,7 @@ to read the sheets. Install it into every agent you have:
 npx skills add GMR714/olho
 ```
 
-It finds the agents installed (Claude Code, Codex, opencode, Gemini CLI, Antigravity, Cursor and about 40 more); add
+It finds the agents installed (Claude Code, Codex, opencode, Gemini CLI, Antigravity, Cursor and about 70 more); add
 `-g` to install for your user instead of the current project. opencode, for one, reads `.agents/skills/` and
 `.claude/skills/` by itself and its `read` tool hands PNG and JPEG files to the model as images, so it works with
 whatever model you picked there, as long as that model accepts images. Terminal managers such as herdr just run those
