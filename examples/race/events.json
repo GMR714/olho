@@ -1,0 +1,260 @@
+{
+  "video": "renders/race.mp4",
+  "master": "renders/race_1080p.mp4",
+  "fps": 30,
+  "duration_s": 240,
+  "frames": 7200,
+  "convention": "Frame n (0-based) is shown at t = n/30 s. start_frame/end_frame are the first and last frames on which the event is visible (inclusive); start_s = start_frame/30, end_s = (end_frame+1)/30 is the moment it leaves the screen, last_frame_s = end_frame/30. E3 and E6 are actions on track: their windows are the scripted span, with the exact swap or rotation frames given separately.",
+  "race": {
+    "series": "Apex Sprint Series (fictional)",
+    "circuit": "Corvane Park (fictional), 1326 m",
+    "laps": 8,
+    "lights_out_s": 6,
+    "winner": 7,
+    "winner_margin_s": 1.204,
+    "fastest_lap": {
+      "car": 7,
+      "lap": 6,
+      "time": "0:28.874"
+    },
+    "final_order": [
+      7,
+      3,
+      9,
+      16,
+      4,
+      31,
+      11,
+      22
+    ],
+    "cars": [
+      {
+        "number": 3,
+        "code": "LIN",
+        "colour": "#0aa39a"
+      },
+      {
+        "number": 11,
+        "code": "ARD",
+        "colour": "#1f5bd8"
+      },
+      {
+        "number": 7,
+        "code": "SAV",
+        "colour": "#ff6a13"
+      },
+      {
+        "number": 4,
+        "code": "QUI",
+        "colour": "#1d9a49"
+      },
+      {
+        "number": 16,
+        "code": "KOR",
+        "colour": "#8e1b2c"
+      },
+      {
+        "number": 9,
+        "code": "HAL",
+        "colour": "#b6bec7"
+      },
+      {
+        "number": 22,
+        "code": "DRA",
+        "colour": "#f4f4f4"
+      },
+      {
+        "number": 31,
+        "code": "TER",
+        "colour": "#ec4f97"
+      }
+    ]
+  },
+  "events": [
+    {
+      "id": "E1",
+      "kind": "start_lights",
+      "start_frame": 30,
+      "end_frame": 179,
+      "start_s": 1,
+      "end_s": 6,
+      "last_frame_s": 5.967,
+      "duration_frames": 150,
+      "text": null,
+      "description": "Start lights graphic at the top centre: one more red light every second (1 to 5), all five go out together and the race starts.",
+      "lights_on": [
+        {
+          "light": 1,
+          "frame": 30,
+          "s": 1
+        },
+        {
+          "light": 2,
+          "frame": 60,
+          "s": 2
+        },
+        {
+          "light": 3,
+          "frame": 90,
+          "s": 3
+        },
+        {
+          "light": 4,
+          "frame": 120,
+          "s": 4
+        },
+        {
+          "light": 5,
+          "frame": 150,
+          "s": 5
+        }
+      ],
+      "lights_out_frame": 180,
+      "lights_out_s": 6
+    },
+    {
+      "id": "E2",
+      "kind": "race_control_banner",
+      "start_frame": 1241,
+      "end_frame": 1249,
+      "start_s": 41.367,
+      "end_s": 41.667,
+      "last_frame_s": 41.633,
+      "duration_frames": 9,
+      "label": "RACE CONTROL",
+      "text": "TRACK LIMITS · CAR 22 · LAP 1 TIME DELETED",
+      "description": "Race-control banner at the top centre, on screen for 9 frames while the camera follows car 22."
+    },
+    {
+      "id": "E3",
+      "kind": "overtake",
+      "start_frame": 2160,
+      "end_frame": 2219,
+      "start_s": 72,
+      "end_s": 74,
+      "last_frame_s": 73.967,
+      "duration_frames": 60,
+      "text": null,
+      "description": "Car 7 (orange) goes past car 11 (blue) on the inside between T1 and T2; the tower moves car 7 up to P2 (and car 11 down to P3) on the swap frame.",
+      "tower_swap_frame": 2196,
+      "tower_swap_s": 73.2,
+      "car7_ahead_on_track_from_s": 73.1833
+    },
+    {
+      "id": "E4",
+      "kind": "yellow_flag",
+      "start_frame": 2836,
+      "end_frame": 2843,
+      "start_s": 94.533,
+      "end_s": 94.8,
+      "last_frame_s": 94.767,
+      "duration_frames": 8,
+      "text": "YELLOW FLAG · SECTOR 2",
+      "description": "Yellow flag in sector 2: the S2 light of the mini-map turns yellow, the S2 stretch of the map turns yellow and a yellow chip appears above the map.",
+      "sector": 2
+    },
+    {
+      "id": "E5",
+      "kind": "speed_trap",
+      "start_frame": 3546,
+      "end_frame": 3560,
+      "start_s": 118.2,
+      "end_s": 118.7,
+      "last_frame_s": 118.667,
+      "duration_frames": 15,
+      "text": "SPEED TRAP · CAR 4 · 287.6 km/h",
+      "description": "Speed-trap readout at the lower left while the camera follows car 4 down the back straight."
+    },
+    {
+      "id": "E6",
+      "kind": "spin",
+      "start_frame": 4254,
+      "end_frame": 4302,
+      "start_s": 141.8,
+      "end_s": 143.4,
+      "duration_frames": 49,
+      "text": null,
+      "description": "Car 22 (white and red) spins at the exit of the hairpin: a full turn with tyre smoke, ending in the run-off; it rejoins last. Frame start_frame is the first with the car rotated, end_frame the last frame of the rotation (smoke drifts on for about two more seconds).",
+      "rotation_starts_after_frame": 4253,
+      "rejoins_s": 145.2,
+      "yaw_deg_first_frames": [
+        0,
+        -18.6,
+        -36.8,
+        -54.6
+      ]
+    },
+    {
+      "id": "E7",
+      "kind": "drone",
+      "start_frame": 5012,
+      "end_frame": 5018,
+      "start_s": 167.067,
+      "end_s": 167.3,
+      "last_frame_s": 167.267,
+      "duration_frames": 7,
+      "text": null,
+      "description": "A camera drone (quadcopter body and its shadow) flies across the shot from the top right to the bottom left. It appears nowhere else in the video."
+    },
+    {
+      "id": "E8",
+      "kind": "fastest_lap_banner",
+      "start_frame": 5562,
+      "end_frame": 5591,
+      "start_s": 185.4,
+      "end_s": 186.4,
+      "last_frame_s": 186.367,
+      "duration_frames": 30,
+      "text": "FASTEST LAP · CAR 7 · 0:28.874",
+      "description": "Purple fastest-lap banner at the lower left while the camera follows car 7.",
+      "lap_set": {
+        "lap": 6,
+        "ended_s": 174.067,
+        "time_s": 28.874
+      }
+    },
+    {
+      "id": "E9",
+      "kind": "team_radio_caption",
+      "start_frame": 6145,
+      "end_frame": 6154,
+      "start_s": 204.833,
+      "end_s": 205.167,
+      "last_frame_s": 205.133,
+      "duration_frames": 10,
+      "text": "CAR 11 RADIO: BOX, BOX, BOX THIS LAP",
+      "description": "Team-radio caption at the lower left while the camera follows car 11; car 11 pits at the end of that lap."
+    },
+    {
+      "id": "E10",
+      "kind": "finish",
+      "start_frame": 6960,
+      "end_frame": 7199,
+      "start_s": 232,
+      "end_s": 240,
+      "last_frame_s": 239.967,
+      "duration_frames": 240,
+      "text": "WINNER · CAR 7 · +1.204 s",
+      "description": "Chequered flag graphic at the top centre from the frame car 7 crosses the finish line; the winner card appears one second later and both stay to the end.",
+      "chequered_flag": {
+        "start_frame": 6960,
+        "end_frame": 7199,
+        "start_s": 232,
+        "end_s": 240,
+        "last_frame_s": 239.967,
+        "duration_frames": 240
+      },
+      "winner_card": {
+        "start_frame": 6990,
+        "end_frame": 7199,
+        "start_s": 233,
+        "end_s": 240,
+        "last_frame_s": 239.967,
+        "duration_frames": 210
+      },
+      "car7_crosses_line_s": 232,
+      "car3_crosses_line_s": 233.204,
+      "margin_s": 1.204
+    }
+  ]
+}

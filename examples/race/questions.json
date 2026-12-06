@@ -1,0 +1,22 @@
+[
+ {"id": "Q1", "event": "E1", "question": "When do the start lights go out?",
+  "t": 6.0, "tol": 1.0, "must": []},
+ {"id": "Q2", "event": "E2", "question": "A race-control notice is on screen for a split second. When does it appear, and what exactly does it say?",
+  "t": 41.367, "tol": 1.0, "must": ["track limits", "(car|#|number|no\\.?)\\s*#?\\s*22\\b", "delet"]},
+ {"id": "Q3", "event": "E3", "question": "When does car 7 move up to second place?",
+  "t": 73.1, "tol": 1.1, "must": []},
+ {"id": "Q4", "event": "E4", "question": "A yellow flag is shown for an instant. When, and in which sector?",
+  "t": 94.533, "tol": 1.0, "must": ["sector\\s*2|\\bs2\\b|sector two|second sector"]},
+ {"id": "Q5", "event": "E5", "question": "What does the speed trap show, for which car, and when?",
+  "t": 118.2, "tol": 1.0, "must": ["287[.,]6", "(car|#|number|no\\.?)\\s*#?\\s*4\\b"]},
+ {"id": "Q6", "event": "E6", "question": "Which car spins, and when does the spin start?",
+  "t": 141.8, "tol": 1.0, "must": ["(car|#|number|no\\.?)\\s*#?\\s*22\\b"]},
+ {"id": "Q7", "event": "E7", "question": "Something flies across the shot for a split second. When, and what is it?",
+  "t": 167.067, "tol": 1.0, "must": ["drone|quadcopter|quadrocopter|\\buav\\b"]},
+ {"id": "Q8", "event": "E8", "question": "What fastest lap is shown, for which car, and when?",
+  "t": 185.4, "tol": 1.0, "must": ["28[.,]874", "(car|#|number|no\\.?)\\s*#?\\s*7\\b"]},
+ {"id": "Q9", "event": "E9", "question": "A team radio message is on screen for a split second. When, and what does it say?",
+  "t": 204.833, "tol": 1.0, "must": ["box", "(car|#|number|no\\.?)\\s*#?\\s*11\\b"]},
+ {"id": "Q10", "event": "E10", "question": "Who wins the race, and by what margin?",
+  "must": ["(car|#|number|no\\.?)\\s*#?\\s*7\\b", "1[.,]204"]}
+]

@@ -1,0 +1,724 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <title>Apex Sprint Series · Corvane Park</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      :root {
+        --panel: rgba(13, 16, 21, 0.9);
+        --line: rgba(255, 255, 255, 0.07);
+        --ink: #f3f5f7;
+        --ink-2: #aab3bd;
+        --brand: #d6262f;
+        --font: "Oswald", sans-serif;
+      }
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: #000;
+      }
+      #root {
+        position: relative;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        font-family: var(--font);
+        color: var(--ink);
+        font-variant-numeric: tabular-nums;
+      }
+      #world {
+        position: absolute;
+        inset: 0;
+        width: 1920px;
+        height: 1080px;
+      }
+      .hud {
+        position: absolute;
+      }
+
+      /* ------------------------------------------------------------ tower */
+      #tower {
+        left: 48px;
+        top: 48px;
+        width: 318px;
+        border-radius: 6px;
+        overflow: hidden;
+        background: var(--panel);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+      }
+      .tw-brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        height: 46px;
+        padding: 0 14px;
+        background: linear-gradient(90deg, #15191f, #1b2028);
+        border-bottom: 1px solid var(--line);
+      }
+      .tw-brand .mark {
+        width: 28px;
+        height: 28px;
+      }
+      .tw-brand .word {
+        font-weight: 600;
+        font-size: 17px;
+        letter-spacing: 0.16em;
+        line-height: 1;
+      }
+      .tw-brand .word small {
+        display: block;
+        font-size: 10px;
+        font-weight: 500;
+        letter-spacing: 0.32em;
+        color: var(--ink-2);
+        margin-top: 4px;
+      }
+      .tw-lap {
+        display: flex;
+        align-items: baseline;
+        height: 52px;
+        padding: 0 14px;
+        gap: 8px;
+        border-bottom: 1px solid var(--line);
+      }
+      .tw-lap .lbl {
+        font-size: 15px;
+        font-weight: 500;
+        letter-spacing: 0.14em;
+        color: var(--ink-2);
+        transform: translateY(-3px);
+      }
+      .tw-lap .num {
+        font-size: 34px;
+        font-weight: 700;
+        line-height: 52px;
+      }
+      .tw-lap .of {
+        font-size: 22px;
+        font-weight: 500;
+        color: var(--ink-2);
+        margin-left: -6px;
+      }
+      .tw-lap .final {
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 0.16em;
+        color: #0d1015;
+        background: #f3f5f7;
+        padding: 3px 7px 2px;
+        border-radius: 3px;
+        transform: translateY(-7px);
+        opacity: 0;
+      }
+      .tw-lap .clock {
+        margin-left: auto;
+        font-size: 22px;
+        font-weight: 500;
+        color: var(--ink);
+      }
+      .tw-lap .tflag {
+        width: 22px;
+        height: 16px;
+        align-self: center;
+        opacity: 0;
+        background: conic-gradient(#f3f3f0 0 25%, #121316 0 50%, #f3f3f0 0 75%, #121316 0) 0 0 / 8px 8px;
+        border-radius: 2px;
+      }
+      .tw-body {
+        position: relative;
+        height: 320px;
+      }
+      .pos-col {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 44px;
+      }
+      .pos-col div {
+        height: 40px;
+        line-height: 40px;
+        text-align: center;
+        font-weight: 600;
+        font-size: 19px;
+        background: rgba(255, 255, 255, 0.035);
+        border-bottom: 1px solid var(--line);
+      }
+      .pos-col div:first-child {
+        background: var(--ink);
+        color: #0d1015;
+      }
+      .row {
+        position: absolute;
+        left: 44px;
+        right: 0;
+        top: 0;
+        height: 40px;
+        display: flex;
+        align-items: center;
+        border-bottom: 1px solid var(--line);
+      }
+      .row .flash {
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(90deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.04));
+        opacity: 0;
+      }
+      .row .bar {
+        width: 5px;
+        height: 26px;
+        margin-left: 10px;
+        border-radius: 1px;
+      }
+      .row .cnum {
+        width: 38px;
+        text-align: right;
+        font-size: 15px;
+        font-weight: 500;
+        color: var(--ink-2);
+        margin-right: 12px;
+      }
+      .row .code {
+        font-size: 21px;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+      }
+      .row .gap {
+        margin-left: auto;
+        margin-right: 14px;
+        font-size: 18px;
+        font-weight: 500;
+        color: #d3dae2;
+      }
+      .row .gap.lead {
+        font-size: 13px;
+        letter-spacing: 0.16em;
+        color: var(--ink-2);
+      }
+      .row .gap.pit {
+        font-size: 14px;
+        font-weight: 600;
+        letter-spacing: 0.14em;
+        color: #0d1015;
+        background: #f3f5f7;
+        padding: 2px 8px 1px;
+        border-radius: 3px;
+      }
+      .row .gap.win {
+        font-size: 14px;
+        font-weight: 600;
+        letter-spacing: 0.14em;
+        color: #f3f5f7;
+      }
+
+      /* ------------------------------------------------------------ live bug */
+      #live {
+        right: 48px;
+        top: 48px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        height: 36px;
+        padding: 0 14px 0 12px;
+        border-radius: 5px;
+        background: var(--panel);
+        font-size: 15px;
+        font-weight: 600;
+        letter-spacing: 0.18em;
+      }
+      #live .dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: #e3252e;
+        box-shadow: 0 0 0 3px rgba(227, 37, 46, 0.25);
+      }
+      #live .where {
+        font-weight: 500;
+        color: var(--ink-2);
+        letter-spacing: 0.2em;
+        padding-left: 10px;
+        border-left: 1px solid rgba(255, 255, 255, 0.15);
+      }
+
+      /* ------------------------------------------------------------ mini-map */
+      #map {
+        right: 48px;
+        bottom: 44px;
+        width: 400px;
+        height: 238px;
+        border-radius: 6px;
+        background: var(--panel);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+        overflow: hidden;
+      }
+      #map .head {
+        display: flex;
+        align-items: center;
+        height: 38px;
+        padding: 0 14px;
+        border-bottom: 1px solid var(--line);
+        font-size: 14px;
+        font-weight: 500;
+        letter-spacing: 0.22em;
+        color: var(--ink-2);
+      }
+      #map .sectors {
+        margin-left: auto;
+        display: flex;
+        gap: 6px;
+      }
+      .sec {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        height: 22px;
+        padding: 0 8px;
+        border-radius: 3px;
+        background: rgba(255, 255, 255, 0.06);
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        color: var(--ink);
+      }
+      .sec i {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: #22c55e;
+        box-shadow: 0 0 6px rgba(34, 197, 94, 0.6);
+      }
+      .sec .yel {
+        position: absolute;
+        inset: 0;
+        border-radius: 3px;
+        background: #ffd400;
+        color: #111;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 0 8px;
+      }
+      .sec .yel i {
+        background: #111;
+        box-shadow: none;
+      }
+      #mapSvg {
+        position: absolute;
+        left: 12px;
+        top: 44px;
+        width: 376px;
+        height: 184px;
+      }
+
+      /* ------------------------------------------------------------ start lights */
+      #lights {
+        left: 650px;
+        top: 64px;
+        width: 620px;
+        height: 132px;
+      }
+      #lights .panel {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 620px;
+        height: 132px;
+        border-radius: 8px;
+        background: var(--panel);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+      }
+      #lights .pods {
+        position: absolute;
+        left: 34px;
+        top: 20px;
+        display: flex;
+        gap: 22px;
+      }
+      #lights .pod {
+        position: relative;
+        width: 92px;
+        height: 92px;
+        border-radius: 10px;
+        background: #07080a;
+        border: 2px solid #23272e;
+      }
+      #lights .lamp {
+        position: absolute;
+        left: 13px;
+        top: 13px;
+        width: 62px;
+        height: 62px;
+        border-radius: 50%;
+        background: radial-gradient(circle at 40% 35%, #2a2d33, #121418 70%);
+      }
+      #lights .on {
+        position: absolute;
+        left: 13px;
+        top: 13px;
+        width: 62px;
+        height: 62px;
+        border-radius: 50%;
+        background: radial-gradient(circle at 40% 35%, #ff8a80, #ff1f1f 45%, #b30000 100%);
+        box-shadow: 0 0 22px 6px rgba(255, 30, 30, 0.65);
+      }
+
+      /* ------------------------------------------------------------ banners */
+      .banner {
+        display: flex;
+        align-items: stretch;
+        height: 74px;
+        border-radius: 6px;
+        overflow: hidden;
+        box-shadow: 0 12px 34px rgba(0, 0, 0, 0.45);
+        white-space: nowrap;
+      }
+      #rc {
+        left: 460px;
+        top: 52px;
+      }
+      #rc .tag {
+        display: flex;
+        align-items: center;
+        padding: 0 20px;
+        background: #f3f5f7;
+        color: #0d1015;
+        font-size: 18px;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+      }
+      #rc .msg {
+        display: flex;
+        align-items: center;
+        padding: 0 26px;
+        background: rgba(13, 16, 21, 0.95);
+        font-size: 30px;
+        font-weight: 600;
+        letter-spacing: 0.03em;
+      }
+      #yflag {
+        right: 48px;
+        bottom: 296px;
+        height: 44px;
+        padding: 0 18px;
+        border-radius: 5px;
+        background: #ffd400;
+        color: #0d0d0d;
+        display: flex;
+        align-items: center;
+        font-size: 22px;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4);
+      }
+      #trap,
+      #fl,
+      #radio {
+        left: 460px;
+        top: 900px;
+      }
+      #trap .msg {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        padding: 0 28px 0 22px;
+        background: rgba(13, 16, 21, 0.95);
+        font-size: 32px;
+        font-weight: 600;
+        letter-spacing: 0.03em;
+      }
+      #trap .ic {
+        width: 34px;
+        height: 34px;
+      }
+      #trap .bar {
+        width: 8px;
+        background: #1d9a49;
+      }
+      #fl .msg {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        padding: 0 30px 0 24px;
+        background: linear-gradient(90deg, #5b17c4, #7a2fe8);
+        font-size: 34px;
+        font-weight: 700;
+        letter-spacing: 0.03em;
+      }
+      #fl .ic {
+        width: 30px;
+        height: 30px;
+      }
+      #radio .bar {
+        width: 8px;
+        background: #1f5bd8;
+      }
+      #radio .msg {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        padding: 0 30px 0 20px;
+        background: rgba(244, 246, 248, 0.97);
+        color: #0d1015;
+        font-size: 30px;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+      }
+      #radio .wave {
+        display: flex;
+        align-items: center;
+        gap: 3px;
+        height: 34px;
+      }
+      #radio .wave b {
+        display: block;
+        width: 4px;
+        border-radius: 2px;
+        background: #1f5bd8;
+      }
+
+      /* ------------------------------------------------------------ finish */
+      #flag {
+        left: 860px;
+        top: 52px;
+        width: 200px;
+        height: 150px;
+      }
+      #flag svg {
+        width: 200px;
+        height: 150px;
+        overflow: visible;
+      }
+      #winner {
+        left: 460px;
+        top: 860px;
+      }
+      #winner .card {
+        display: flex;
+        align-items: stretch;
+        height: 112px;
+        border-radius: 8px;
+        overflow: hidden;
+        box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+      }
+      #winner .stripe {
+        width: 14px;
+        background: #ff6a13;
+      }
+      #winner .chq {
+        width: 64px;
+        background: conic-gradient(#f3f3f0 0 25%, #121316 0 50%, #f3f3f0 0 75%, #121316 0) 0 0 / 16px 16px;
+      }
+      #winner .msg {
+        position: relative;
+        display: flex;
+        align-items: center;
+        padding: 0 40px 0 30px;
+        background: rgba(13, 16, 21, 0.96);
+        font-size: 54px;
+        font-weight: 700;
+        letter-spacing: 0.035em;
+        white-space: nowrap;
+        overflow: hidden;
+      }
+      #winner .msg .shine {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 120px;
+        left: -160px;
+        background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0));
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="240" data-width="1920" data-height="1080">
+      <canvas id="world" width="1920" height="1080"></canvas>
+
+      <!-- position tower -->
+      <div id="tower" class="hud">
+        <div class="tw-brand">
+          <svg class="mark" viewBox="0 0 28 28">
+            <rect width="28" height="28" rx="4" fill="#d6262f" />
+            <path d="M5 21 L14 6 L23 21 L18.5 21 L14 13.4 L9.5 21 Z" fill="#fff" />
+          </svg>
+          <div class="word">APEX SPRINT<small>SERIES</small></div>
+        </div>
+        <div class="tw-lap">
+          <span class="lbl">LAP</span><span class="num" id="lapNum">1</span><span class="of">/8</span>
+          <span class="final" id="finalLap">FINAL LAP</span>
+          <span class="tflag" id="towerFlag"></span>
+          <span class="clock" id="clock">0:00</span>
+        </div>
+        <div class="tw-body">
+          <div class="pos-col"><div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div><div>7</div><div>8</div></div>
+          <div class="row" id="row-3"><span class="flash"></span><span class="bar" style="background: #0aa39a"></span><span class="cnum">3</span><span class="code">LIN</span><span class="gap"></span></div>
+          <div class="row" id="row-11"><span class="flash"></span><span class="bar" style="background: #1f5bd8"></span><span class="cnum">11</span><span class="code">ARD</span><span class="gap"></span></div>
+          <div class="row" id="row-7"><span class="flash"></span><span class="bar" style="background: #ff6a13"></span><span class="cnum">7</span><span class="code">SAV</span><span class="gap"></span></div>
+          <div class="row" id="row-4"><span class="flash"></span><span class="bar" style="background: #1d9a49"></span><span class="cnum">4</span><span class="code">QUI</span><span class="gap"></span></div>
+          <div class="row" id="row-16"><span class="flash"></span><span class="bar" style="background: #8e1b2c"></span><span class="cnum">16</span><span class="code">KOR</span><span class="gap"></span></div>
+          <div class="row" id="row-9"><span class="flash"></span><span class="bar" style="background: #b6bec7"></span><span class="cnum">9</span><span class="code">HAL</span><span class="gap"></span></div>
+          <div class="row" id="row-22"><span class="flash"></span><span class="bar" style="background: linear-gradient(#f4f4f4 0 50%, #e0201f 50%)"></span><span class="cnum">22</span><span class="code">DRA</span><span class="gap"></span></div>
+          <div class="row" id="row-31"><span class="flash"></span><span class="bar" style="background: #ec4f97"></span><span class="cnum">31</span><span class="code">TER</span><span class="gap"></span></div>
+        </div>
+      </div>
+
+      <!-- live bug -->
+      <div id="live" class="hud"><span class="dot"></span>LIVE<span class="where">CORVANE PARK</span></div>
+
+      <!-- mini-map with sector lights -->
+      <div id="map" class="hud">
+        <div class="head">
+          CIRCUIT
+          <div class="sectors">
+            <span class="sec"><i></i>S1</span>
+            <span class="sec"><i></i>S2<span id="s2yellow" class="yel clip" data-start="94.516667" data-duration="0.266667" data-track-index="3"><i></i>S2</span></span>
+            <span class="sec"><i></i>S3</span>
+          </div>
+        </div>
+        <svg id="mapSvg" viewBox="-362 -70 610 298" preserveAspectRatio="xMidYMid meet">
+          <polyline id="mapTrackEdge" fill="none" stroke="#06080b" stroke-width="20" stroke-linejoin="round" stroke-linecap="round" />
+          <polyline id="mapPit" fill="none" stroke="#5c6570" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" />
+          <polyline id="mapTrack" fill="none" stroke="#c9d0d8" stroke-width="11" stroke-linejoin="round" stroke-linecap="round" />
+          <polyline id="mapS2yellow" class="clip" data-start="94.516667" data-duration="0.266667" data-track-index="3" fill="none" stroke="#ffd400" stroke-width="12" stroke-linejoin="round" stroke-linecap="round" />
+          <line id="mapTick2" stroke="#0d1015" stroke-width="4" />
+          <line id="mapTick3" stroke="#0d1015" stroke-width="4" />
+          <line id="mapFinish" stroke="#ffffff" stroke-width="5" />
+          <g id="dot-31"><circle r="11" fill="#ec4f97" stroke="#0b0d10" stroke-width="3.5" /></g>
+          <g id="dot-22"><circle r="11" fill="#f4f4f4" stroke="#e0201f" stroke-width="3.5" /></g>
+          <g id="dot-9"><circle r="11" fill="#b6bec7" stroke="#0b0d10" stroke-width="3.5" /></g>
+          <g id="dot-16"><circle r="11" fill="#8e1b2c" stroke="#0b0d10" stroke-width="3.5" /></g>
+          <g id="dot-4"><circle r="11" fill="#1d9a49" stroke="#0b0d10" stroke-width="3.5" /></g>
+          <g id="dot-3"><circle r="11" fill="#0aa39a" stroke="#0b0d10" stroke-width="3.5" /></g>
+          <g id="dot-11"><circle r="11" fill="#1f5bd8" stroke="#0b0d10" stroke-width="3.5" /></g>
+          <g id="dot-7"><circle r="12.5" fill="#ff6a13" stroke="#0b0d10" stroke-width="3.5" /></g>
+        </svg>
+      </div>
+
+      <!-- E1: start lights, one more red light each second from 1.00 s, all out at 6.00 s (frame 180) -->
+      <div id="lights" class="hud clip" data-start="0" data-duration="7.5" data-track-index="2">
+        <div class="panel" id="lightsPanel">
+          <div class="pods">
+            <div class="pod"><div class="lamp"></div><div id="lamp1" class="on clip" data-start="0.983333" data-duration="5" data-track-index="4"></div></div>
+            <div class="pod"><div class="lamp"></div><div id="lamp2" class="on clip" data-start="1.983333" data-duration="4" data-track-index="5"></div></div>
+            <div class="pod"><div class="lamp"></div><div id="lamp3" class="on clip" data-start="2.983333" data-duration="3" data-track-index="6"></div></div>
+            <div class="pod"><div class="lamp"></div><div id="lamp4" class="on clip" data-start="3.983333" data-duration="2" data-track-index="7"></div></div>
+            <div class="pod"><div class="lamp"></div><div id="lamp5" class="on clip" data-start="4.983333" data-duration="1" data-track-index="8"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- E2: race-control banner, frames 1241-1249 -->
+      <div id="rc" class="hud banner clip" data-start="41.35" data-duration="0.3" data-track-index="2">
+        <div class="tag">RACE CONTROL</div>
+        <div class="msg">TRACK LIMITS · CAR 22 · LAP 1 TIME DELETED</div>
+      </div>
+
+      <!-- E4: yellow flag chip, frames 2836-2843 (the S2 light and the S2 map segment share this window) -->
+      <div id="yflag" class="hud clip" data-start="94.516667" data-duration="0.266667" data-track-index="2">YELLOW FLAG · SECTOR 2</div>
+
+      <!-- E5: speed trap, frames 3546-3560 -->
+      <div id="trap" class="hud banner clip" data-start="118.183333" data-duration="0.5" data-track-index="2">
+        <div class="bar"></div>
+        <div class="msg">
+          <svg class="ic" viewBox="0 0 34 34"><path d="M5 25 A13 13 0 1 1 29 25" fill="none" stroke="#f3f5f7" stroke-width="3" stroke-linecap="round" /><path d="M17 21 L25 11" stroke="#f3f5f7" stroke-width="3" stroke-linecap="round" /><circle cx="17" cy="21" r="2.6" fill="#f3f5f7" /></svg>
+          <span>SPEED TRAP · CAR 4 · 287.6 km/h</span>
+        </div>
+      </div>
+
+      <!-- E8: fastest lap, frames 5562-5591 -->
+      <div id="fl" class="hud banner clip" data-start="185.383333" data-duration="1" data-track-index="2">
+        <div class="msg">
+          <svg class="ic" viewBox="0 0 30 30"><circle cx="15" cy="16" r="11.5" fill="none" stroke="#fff" stroke-width="3" /><path d="M15 16 L15 9" stroke="#fff" stroke-width="3" stroke-linecap="round" /><rect x="11" y="1" width="8" height="3" rx="1" fill="#fff" /></svg>
+          <span>FASTEST LAP · CAR 7 · 0:28.874</span>
+        </div>
+      </div>
+
+      <!-- E9: team radio caption, frames 6145-6154 -->
+      <div id="radio" class="hud banner clip" data-start="204.816667" data-duration="0.333333" data-track-index="2">
+        <div class="bar"></div>
+        <div class="msg">
+          <span class="wave"><b style="height: 10px"></b><b style="height: 22px"></b><b style="height: 30px"></b><b style="height: 16px"></b><b style="height: 26px"></b><b style="height: 12px"></b></span>
+          <span>CAR 11 RADIO: BOX, BOX, BOX THIS LAP</span>
+        </div>
+      </div>
+
+      <!-- E10: chequered flag from frame 6960 (3:52.00), winner card from frame 6990 (3:53.00) -->
+      <div id="flag" class="hud clip" data-start="231.983333" data-duration="8.016667" data-track-index="3">
+        <svg viewBox="-10 -12 220 150"><rect x="-6" y="-8" width="5" height="150" rx="2" fill="#d9dde2" /><g id="flagCells"></g></svg>
+      </div>
+      <div id="winner" class="hud clip" data-start="232.983333" data-duration="7.016667" data-track-index="2">
+        <div class="card">
+          <div class="chq"></div>
+          <div class="stripe"></div>
+          <div class="msg"><span>WINNER · CAR 7 · +1.204 s</span><span class="shine" id="shine"></span></div>
+        </div>
+      </div>
+    </div>
+
+    <script src="src/track.js"></script>
+    <script src="src/profile.js"></script>
+    <script src="src/race.js"></script>
+    <script src="src/sprites.js"></script>
+    <script src="src/world.js"></script>
+    <script src="src/camera.js"></script>
+    <script src="src/render.js"></script>
+    <script src="src/hud.js"></script>
+    <script>
+      (function () {
+        const SECTORS = [
+          [1088, 1626],
+          [300, 780],
+          [780, 1088],
+        ];
+        let state = null;
+        let pending = 0;
+        function renderAt(t) {
+          if (!state) {
+            pending = t;
+            return;
+          }
+          const f = Math.round(t * 30);
+          const tf = Math.max(0, Math.min(240, f / 30));
+          state.renderer.render(tf);
+          state.hud.update(tf);
+        }
+        window.__raceRenderAt = renderAt;
+        async function setup() {
+          await Promise.all([
+            document.fonts.load('700 40px "Oswald"'),
+            document.fonts.load('600 40px "Oswald"'),
+            document.fonts.load('500 40px "Oswald"'),
+          ]);
+          const R = RaceSim.build();
+          const World = RaceWorld.buildWorld(R);
+          const CAM = RaceCamera.buildCamera(R);
+          const renderer = RaceRender.createRenderer(document.getElementById("world"), R, World, CAM);
+          const hud = RaceHUD.create(R, { sectors: SECTORS });
+          state = { R, World, CAM, renderer, hud };
+          window.__race = state;
+          renderAt(pending);
+        }
+        window.__hf = window.__hf || {};
+        window.__hf.buildReady = window.__hf.buildReady || {};
+        window.__hf.buildReady["race"] = setup();
+        window.addEventListener("hf-seek", (e) => renderAt(e.detail.time));
+
+        const tl = gsap.timeline({ paused: true });
+        tl.to("#lightsPanel", { y: -24, opacity: 0, duration: 0.35, ease: "power2.in" }, 7.05);
+        tl.fromTo("#shine", { x: 0 }, { x: 1100, duration: 1.1, ease: "power1.inOut" }, 233.4);
+        tl.set({}, {}, 240);
+        window.__timelines["main"] = tl;
+      })();
+    </script>
+  </body>
+</html>
