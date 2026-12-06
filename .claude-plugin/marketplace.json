@@ -1,6 +1,7 @@
 {
   "name": "olho",
   "owner": { "name": "GMR714" },
+  "description": "olho: agentic video understanding. Any agent, any model watches a whole video and answers with exact timestamps.",
   "plugins": [
     {
       "name": "olho",

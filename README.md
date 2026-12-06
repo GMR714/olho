@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/media/hero.png" alt="olho: agentic video understanding for any model. 87% vs 53% of on-screen events found. 5 of 5 vs 0 of 5 on a 0.27-second needle against Gemini's own video modes on the same model, with 23 to 264 times fewer tokens and 2 to 20 times faster than its agentic mode. Open source, MIT, plug and play." width="900">
+<img src="docs/media/hero.png" alt="olho: agentic video understanding. 1.6 times more on-screen events found than one frame per second (87% vs 53%, same model). Up to 148 times fewer tokens than sending the frames: a 4-minute video in one or two images. Open source, MIT, plug and play in any agent, any model." width="900">
 
 # olho
 
@@ -12,20 +12,23 @@ moments it wants. Answers come with exact timestamps. Any model, any agent.
 
 </div>
 
-- **More accurate:** 87% of on-screen events found, against 53% for one frame per second. Same model, same prompt.
-- **Beats Gemini's agentic video on Gemini's own model:** 5 of 5 against 0 of 5 on a 0.27-s needle, with 23 to 264
-  times fewer tokens and 2 to 20 times faster. [The test](#against-geminis-own-agentic-video).
-- **Light:** a whole 4-minute video is one image of 1,936 tokens. One 720p frame per second would be about 287,000.
+- **1.6x more found:** 87% of the on-screen events in a real 19-minute video, against 53% for one frame per second.
+  Same model, same prompt. Fades, flashes and spins: 38 of 44 against 2.
+- **Up to 148x fewer tokens than the frames:** a 4-minute video of slides is one image of 1,936 tokens; the 4-minute
+  race, where something moves all the time, two images and about 7,500 (38x fewer). One 720p frame per second would be
+  240 images and about 287,000.
+- **Sees between two samples:** in a 4-minute race, a yellow flag on screen for 0.27 s and a team radio for 0.33 s.
+  With the same model, olho read both in 6 of 6 runs; one frame per second, in none.
 - **Plug and play:** `npx skills add GMR714/olho` puts it into 70+ coding agents. Claude, GPT, Gemini or a local
   model. MIT.
 
 <div align="center">
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
-[![Agent Skill](https://img.shields.io/badge/agent%20skill-npx%20skills%20add%20GMR714%2Folho-black)](#use-it-from-your-agent)
+[![License: MIT](https://img.shields.io/badge/license-MIT-00ff41?labelColor=000000)](LICENSE)
+![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-00ff41?labelColor=000000)
+[![Agent Skill](https://img.shields.io/badge/agent%20skill-npx%20skills%20add%20GMR714%2Folho-00ff41?labelColor=000000)](#use-it-from-your-agent)
 
-<img src="docs/media/launch.gif" alt="The launch video: a notification flashes for 0.27 s in a 4-minute video; Gemini's default and agentic video modes miss it, olho on the same model finds it at 2:37.67 and reads it; then how the map and the close-up windows work, the 87% vs 53% result, and the install line." width="860">
+<img src="docs/media/launch.gif" alt="The launch film: a car race sampled at one frame per second misses a yellow flag that is on screen for 0.27 s between two samples; olho reads the whole video at 15 frames per second, finds it at 1:34.53 and reads it; then the 87% vs 53% result, the up to 148 times fewer tokens and the install line." width="860">
 
 [Português](README.pt-BR.md)
 
@@ -38,48 +41,49 @@ AI agents usually "watch" a video by pulling about one frame per second. That is
 in videos with rapid motion or quick scene changes". Whatever happens between two samples does not exist for the model.
 
 olho reads the whole video without AI, at 15 frames per second, and keeps every frame where something new appears.
-A 4-minute video fits on one sheet, a 19-minute one on about a dozen. The model sees all of it in one request, asks to
-see the moments that matter up close, and answers with the instant it read from the frames.
+A 4-minute video fits on one or two sheets, a 19-minute one on about a dozen. The model sees all of it in one request,
+asks to see the moments that matter up close, and answers with the instant it read from the frames.
 
 ## Results
 
 <img src="docs/media/x_bench.png" alt="olho finds 87% of 125 on-screen events in a real 19-minute animated video, one frame per second 53%. Transitions 38 of 44 against 2 of 44, drawn marks 33 of 38 against 31, framed photos 38 of 43 against 33. Same model, Claude Opus 5.5, same prompt, same contact sheets." width="860">
 
-| test | one frame per second | olho |
+| same model, same prompt | one frame per second | olho |
 |---|---|---|
-| a 19-min animated video, 125 events timed from the edit's own project file | 66 found (53%) | **109 found (87%)** |
+| a 19-min animated video, 125 events timed from the edit's own project file (Claude Opus 5.5) | 66 found (53%) | **109 found (87%)** |
 | the transitions in it (fades, flashes, spins) | 2 of 44 | **38 of 44** |
-| a notification on screen for 0.27 s in a 4-min video ([make it yourself](examples/needle/make_needle.py)) | "Not found", 3 rounds, 27 s, US$0.13 | **2:37.67, text read**, 2 rounds, 11 s, US$0.02 |
+| [the race](examples/race): ten questions about a 4-min broadcast, three runs (Claude Sonnet 5.5) | 12 of 30 | **19 of 30** |
+| a notification on screen for 0.27 s in a 4-min video ([make it yourself](examples/needle/make_needle.py)) | "Not found", 27 s | **2:37.67, text read**, 11 s |
 
-Same model, same prompt and same contact sheets on both sides: only the frames differ. Measured on 5 Dec 2026 with this
-version; how, and the tests where it does worse, in [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
+Only the frames differ: one frame per second is olho's own pipeline fed the frame on screen at every half second.
+Measured on 5 and 6 Dec 2026 with this version; how, and the tests where olho does worse, in
+[docs/BENCHMARKS.md](docs/BENCHMARKS.md).
 
-What it costs to show a model the whole needle video (4 minutes):
+What it costs to show a model a whole 4-minute video:
 
 | | images | image tokens |
 |---|---|---|
 | one 720p frame per second | 240 | about 287,000 |
-| **olho's map** | **1** | **1,936** |
+| **olho's map**, slides | **1** | **1,936** |
+| **olho's map**, the race (something moves all the time) | **2** | **about 7,500** |
 
-Then the model asks only for the seconds it needs up close: on the needle, one window and one full frame.
+Then the model asks only for the seconds it needs up close.
 
-## Against Gemini's own agentic video
+## The race
 
-Gemini can take a video in an agentic mode, where the model runs its own tools over the video before it answers. Same
-needle, same question and the same model, `gemini-3.5-flash-lite`, on every row; olho talks to it through Gemini's
-OpenAI-compatible endpoint.
+<img src="docs/media/x_race.png" alt="Between two samples: in the race, the yellow flag is on screen from 1:34.53 for 0.27 s and the team radio from 3:24.83 for 0.33 s; the one-per-second samples at 1:34.5 and 1:35.5, 3:24.5 and 3:25.5 miss both. olho reads both, with the time." width="860">
 
-<img src="docs/media/x_needle.png" alt="A popup is on screen for 0.27 s at 2:37.63 of a 4-minute video. On the same Gemini model, its default video input was wrong in 3 of 3 runs and its agentic video mode wrong in 2 of 2; olho was right in 5 of 5, about 4,400 tokens, 9 to 11 s." width="860">
+[`examples/race`](examples/race) is the test, made for this: a 4-minute aerial broadcast of a fictional race (rendered
+from HTML, sources included), ten questions and a key read frame by frame. With Claude Sonnet 5.5, three runs of the
+ten questions: olho 19 of 30, one frame per second through the same pipeline 12 of 30. The difference is the moments
+between two samples: the yellow flag and the team radio, read in every run by olho and never by one frame per second.
+olho showed more frames, so it cost 40% more (US$0.08 a question, list price) and took about as long (25 s).
 
-| same model, same question | right | tokens Gemini reported | time, request to answer |
-|---|---|---|---|
-| Gemini, default video input (one frame per second) | 0 of 3 | about 15,900 | 11-32 s |
-| Gemini, agentic video mode | 0 of 2 | 102,123 and 1,171,470 | 23 s and 215 s |
-| **olho** | **5 of 5** | **about 4,400** | **9-11 s, indexing included** |
-
-One small test, with the smallest Gemini model; run it with your own key:
-[`examples/needle/gemini_needle.py`](examples/needle/gemini_needle.py). Method and caveats in
-[docs/BENCHMARKS.md](docs/BENCHMARKS.md#the-needle-against-geminis-own-video-understanding).
+Where olho loses: the same ten questions to Gemini's smallest model, `gemini-3.5-flash-lite`, three runs. Gemini
+reading the video file itself got 15 of 30, in about 2 s an answer; olho on the same model got 6 of 30 with a third of
+the tokens. The race never stops moving, so its map has 704 small thumbnails, and a small model that sees every image
+at a fixed size cannot find a banner of a few pixels in them. Use a model that is good with images; making small
+overlays stand out in the map is the next thing to fix. [The numbers](docs/BENCHMARKS.md#the-race).
 
 ## Try it
 
@@ -91,15 +95,16 @@ uv tool install git+https://github.com/GMR714/olho      # or pipx install, or pi
 olho ask video.mp4 "When does the logo first appear?"
 ```
 
-A real run, on the needle video:
+A real run, on the race:
 
 ```
-$ olho ask needle.mp4 "Something pops up on screen for a split second. When does it appear, and what exactly does it say?"
-  round 1: 6 s, US$0.004, asked for 1 window(s) and 1 frame(s)
-  round 2: 5 s, US$0.016, asked for 0 window(s) and 0 frame(s)
-- Something pops up on screen for a split second. When does it appear, and what exactly does it say?
-  A red popup appears at about 2:37.67 on the 11. Pricing slide and says "Deploy key: K7-ZEBRA-42".  [2:37.67] confidence high
-2 round(s), 10.7 s, US$0.020; sheets in …/olho/cache/needle_…/ask_20261205_135914_…
+$ olho ask race.mp4 "A yellow flag is shown for an instant. When, and in which sector?"
+  round 1: 7 s, US$0.006, asked for 1 window(s) and 1 frame(s)
+  round 2: 9 s, US$0.019, asked for 1 window(s) and 1 frame(s)
+  round 3: 7 s, US$0.015, asked for 0 window(s) and 0 frame(s)
+- A yellow flag is shown for an instant. When, and in which sector?
+  The yellow flag appears at about 1:34.53, in Sector 2.  [1:34.53] confidence high
+3 round(s), 23.4 s, US$0.039; sheets in …/olho/cache/renders_race_…/ask_20261206_045812_…
 ```
 
 ## Use it from your agent
@@ -166,7 +171,8 @@ olho ask demo.mp4 "..." --backend codex
 
 Checked on one 3-minute test video with two questions (4 Dec 2026): Claude Sonnet 5.5 right in 16 s; Gemini through
 the Antigravity CLI right in 80-88 s; Antigravity as the agent, following the skill by itself, right; GPT-5.6 terra
-within half a second; GPT-6 luna, a small model, right once in five. Use a model that is good with images.
+within half a second; GPT-6 luna, a small model, right once in five. Use a model that is good with images: on the race,
+Gemini's smallest model got 6 of 30 through olho.
 
 ## Commands
 
@@ -223,12 +229,16 @@ otherwise.
 
 Each command prints its cost when the backend reports it (the Claude backends); the others print "cost unknown". With
 the `cli` backend on a Claude subscription, the cost shown is the list price and the subscription is what gets spent.
-A question about a short video costs a few cents; `find` over the 19-minute video above cost US$0.43 with Opus.
+A question about a short video costs a few cents; `find` over the 19-minute video above cost US$0.43 with Opus. olho
+is not the fastest way to an answer: it shows the model more frames than one per second, and asks twice.
 
 ## Limits
 
 - It does not hear: sound, music and sound effects are out. Speech only through a transcript.
 - Small text is readable only in a window or a full-size frame, not in the map.
+- Small overlays over footage that never stops moving are hard to spot in the map. In the race, olho on Claude read
+  the speed-trap readout once in three runs and the race-control notice never; the drone, never (the index did not
+  keep it).
 - The model still decides what to report: 87% is not 100%, and `find` can list something that is not there. `check`
   re-reads each line up close.
 - Many questions at once cost precision: ten questions about a 25-minute video in one `ask` got 13 of 17 details

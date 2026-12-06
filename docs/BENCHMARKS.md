@@ -1,7 +1,8 @@
 # How the numbers were measured
 
-Everything in the first table of the README was measured on 5 Dec 2026 with this version of olho (0.1, commit
-`6362b9e` and later). The two older numbers come from the project olho was built in and are marked as such.
+Everything here was measured on 5 and 6 Dec 2026 with this version of olho (0.1): the race with commit `c2da2d1`, the
+rest just before it (that fix only changes which full-size frames `ask` and `frame` show). The older numbers at the
+end come from the project olho was built in and are marked as such. Where olho does worse, it is here too.
 
 ## 125 events in a 19-minute video
 
@@ -33,8 +34,66 @@ Everything in the first table of the README was measured on 5 Dec 2026 with this
 | **all** | **109 / 125 (87%)**, 7 extra | 66 / 125 (53%), 13 extra |
 | time, list price | 46 s, US$0.43 | 37 s, US$0.27 |
 
-Before the same day's fix (sheets were being shrunk to 1568 px before reaching the model, and thin arrows disappeared
-from the thumbnails), olho found 95 and one frame per second 55.
+olho was slower and dearer here: it shows the model more frames. Before the same day's fix (sheets were being shrunk
+to 1568 px before reaching the model, and thin arrows disappeared from the thumbnails), olho found 95 and one frame per
+second 55.
+
+## The race
+
+[`examples/race`](../examples/race) holds everything: a 4-minute aerial broadcast of a fictional car race made for this
+test (rendered from HTML with HyperFrames, sources included), ten questions, and an answer key read frame by frame from
+the render. Six of the ten moments are brief: a race-control notice on screen for 0.30 s, a yellow flag for 0.27 s, a
+speed-trap readout for 0.50 s, a drone crossing the shot in 0.23 s, a fastest-lap banner for 1 s, a team-radio caption
+for 0.33 s. An answer is right when it gives the instant within 1 s (the overtake: from its start to the swap in the
+tower) and the text or the car the question asks for. The scorer ([`grade.py`](../examples/race/grade.py)) is
+automatic and generous: any time within 1 s counts, even inside a hedged answer, which helps every side on the start
+lights ("from 0:07 to 0:08", "still lit at 0:05.50" both count). [`examples/race/results`](../examples/race/results)
+has every answer word for word, to check by hand.
+
+The race also showed two bugs, fixed in commit `c2da2d1` before the runs below: a big frame asked for by a time read
+off the map ("1:34.5" for the frame at 1:34.533) was decoded 33 ms before the yellow flag came in, and a narrower look
+inside a window already seen ended the rounds instead of showing the frames full size. The runs from before the fix
+are in [`results/before`](../examples/race/results/before): olho 18 of 30 and one frame per second 13 of 30 on Claude,
+olho 3 of 30 on Gemini.
+
+### Against one frame per second, same model
+
+Claude Sonnet 5.5 (the `ask` default) through the `cli` backend; one frame per second is olho's own pipeline with the
+index replaced by the frame on screen at 0.5, 1.5, 2.5 s ..., as above. Ten questions, three runs each:
+
+| same model, same questions | right | the yellow flag and the team radio | time per answer | list price per answer |
+|---|---|---|---|---|
+| one frame per second | 12 / 30 | 0 / 6 | 23.2 s (median 18.4) | US$0.058 |
+| **olho** | **19 / 30** | **6 / 6** | 25.0 s (median 22.6) | US$0.082 |
+
+Both sides got the start, the spin, the fastest lap and the winner. olho got the two moments that fall between two
+samples (the yellow flag, 0.27 s, and the team radio, 0.33 s) in every run, with the sector and the words, and the
+overtake and the speed trap once each; one frame per second got none of those. Neither found the race-control notice
+(one frame per second had it on a sample and still answered with the fastest-lap banner) nor the drone, which olho's
+index did not keep. olho shows more frames, so it cost 40% more and took about as long.
+
+### Against Gemini's own video input, same model
+
+Gemini takes the video file itself (Files API, one frame per second, 66 tokens a frame here); olho reaches the same
+model, `gemini-3.5-flash-lite`, through Gemini's OpenAI-compatible endpoint. Ten questions, three runs each:
+
+| same model, same questions | right | tokens per answer | time per answer | before the first question |
+|---|---|---|---|---|
+| **Gemini, its own video input** | **15 / 30** | 15,882 | 2.2 s (median 1.9) | 15.4 s to upload 37.5 MB and process it |
+| olho | 6 / 30 | 5,552 | 7.2 s (median 7.1) | 10.0 s to index |
+
+olho lost this one. Gemini answered five questions right in every run (the start, the race-control notice, the speed
+trap, the fastest lap and the winner): their banners happened to be on screen at a sampled instant, and the model reads
+them from its own video frames. It missed the moments between two samples and the overtake. olho got the winner, the
+yellow flag twice and the start once: the index kept nine of the ten moments (not the drone), but the model did not
+find them in the map. The busy race needs 704 thumbnails of 112x63 on two sheets, Gemini 3 gives every image the same 1,120 tokens
+whatever its size, and a banner becomes a line of a few pixels; the model read the times on the sheets but asked for
+the wrong windows (most often the winner card at the end) and confused the cars. In one run before the fix with
+thumbnails twice as big (eight sheets, about 12,000 tokens an answer,
+[`experiment_flash_lite_olho_bigger_map.jsonl`](../examples/race/results/experiment_flash_lite_olho_bigger_map.jsonl))
+it got 4 of 10. Small overlays over footage that never stops moving are olho's weak spot today, more so with a small
+model. Gemini also caches a video it has already seen (on the needle, a repeat question was served 12,938 of its 15,892
+tokens from the cache), and cached tokens cost less, so in dollars the gap in tokens is smaller than it looks.
 
 ## The needle
 
@@ -42,43 +101,24 @@ from the thumbnails), olho found 95 and one frame per second 55.
 a progress bar and a drifting cursor. A red notification, "Deploy key: K7-ZEBRA-42", is on screen from 2:37.63 for 8
 frames (0.27 s), between two whole seconds.
 
-The question, to Claude Sonnet 5.5 (the `ask` default) with the `cli` backend: "Something pops up on screen for a split
-second. When does it appear, and what exactly does it say?"
+The question: "Something pops up on screen for a split second. When does it appear, and what exactly does it say?"
 
-| | answer | rounds | time | list price |
+| | answer | rounds | time | cost |
 |---|---|---|---|---|
-| olho | 2:37.67, "Deploy key: K7-ZEBRA-42", confidence high | 2 | 10 s | US$0.020-0.035 |
-| one frame per second (same pipeline) | "Not found ... No popup appears." | 3 | 27 s | US$0.13 |
+| olho, Claude Sonnet 5.5 (`cli`) | 2:37.67, "Deploy key: K7-ZEBRA-42", confidence high | 2 | 10 s | US$0.020-0.035 list price |
+| one frame per second (same pipeline) | "Not found ... No popup appears." | 3 | 27 s | US$0.13 list price |
+| Gemini's own video input, `gemini-3.5-flash-lite` | a "typo", a "flash" or a "glitch" at 0:26-0:29, on the Hiring slide, in 4 of 4 runs | 1 | 5.6-32 s | about 15,900 tokens |
+| olho, `gemini-3.5-flash-lite` | 2:37.67, the text read, in 5 of 5 runs | 2 | 9-11 s from scratch | about 4,400 tokens |
 
-## The needle against Gemini's own video understanding
-
-Gemini takes a video in two ways: by default it samples one frame per second, and in its agentic mode
-(`"processing": "agentic"` on the video, in the Interactions API) the model runs its own tools over the video before
-it answers. Same needle video, same question and the same model on every row, `gemini-3.5-flash-lite`; olho reaches
-it through Gemini's OpenAI-compatible endpoint with the `openai` backend. Run it yourself with
-[`examples/needle/gemini_needle.py`](../examples/needle/gemini_needle.py) (`default`, `agentic` or `olho`).
-Measured on 5 Dec 2026:
-
-| | right | what it answered | tokens Gemini reported | time, request to answer |
-|---|---|---|---|---|
-| Gemini, default video input (one frame per second) | 0 of 3 | a "typo" or a "flash" at 0:26-0:29, on the Hiring slide | 15,892-15,921 | 11-32 s |
-| Gemini, agentic video mode | 0 of 2 | when each bullet of the slides comes in; no popup | 102,123 (5 tool calls) and 1,171,470 (21 tool calls) | 23 s and 215 s |
-| **olho, same model** | **5 of 5** | **2:37.67, "Deploy key: K7-ZEBRA-42"** | **about 4,400** | **9-11 s from scratch, indexing included** |
-
-That is 23 to 264 times fewer tokens than the agentic mode, and 2 to 20 times faster. In olho's first round the model
-sees a red mark in the map at about 2:37 and asks for that window; in the second it reads the text up close. Two of
-the five olho runs started with no index (10.9 s through the CLI, 9.1 s through the script); the other three reused
-it and spent 3.9-5.2 s in the model.
-
-What this does not show: it is one test with the smallest Gemini model, a handful of runs. A bigger model may do
-better on any row. Most of the agentic mode's tokens were billed as cached (1,036,676 of the 1,171,470), and cached
-tokens cost less, so in dollars the gap is smaller than in tokens.
+The slides change little, so the needle's map is one sheet with room for each thumbnail, and the red popup stands out
+in it. [`examples/needle/gemini_needle.py`](../examples/needle/gemini_needle.py) runs the two Gemini rows.
 
 ## Image tokens for a whole video
 
 The needle video's map is one sheet of 2464x600 px: 1,936 image tokens, counted in 28x28-px patches (current Claude
 models top out at about 4,784 tokens for a 3.75-MP image, which is that count). One 720p frame is 46x26 = 1,196
-patches, so one frame per second of the same 4 minutes would be 240 images and about 287,000 tokens.
+patches, so one frame per second of the same 4 minutes would be 240 images and about 287,000 tokens. The race, where
+something moves all the time, needs two sheets of 2464x1200: about 7,500 tokens, still 38 times fewer than the frames.
 
 ## Ten questions about a 25-minute video
 

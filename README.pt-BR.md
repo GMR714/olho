@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/media/hero.png" alt="olho: entendimento de vídeo agêntico para qualquer modelo. 87% contra 53% dos eventos da tela achados. 5 de 5 contra 0 de 5 numa agulha de 0,27 segundo, contra os dois modos de vídeo do próprio Gemini no mesmo modelo, com 23 a 264 vezes menos tokens e 2 a 20 vezes mais rápido que o modo agêntico. Open source, MIT, plug and play." width="900">
+<img src="docs/media/hero.png" alt="olho: entendimento de vídeo agêntico. 1,6 vez mais eventos da tela achados que com um quadro por segundo (87% contra 53%, mesmo modelo). Até 148 vezes menos tokens que mandar os quadros: um vídeo de 4 minutos em uma ou duas imagens. Open source, MIT, plug and play em qualquer agente e qualquer modelo." width="900">
 
 # olho
 
@@ -12,21 +12,23 @@ quiser. A resposta vem com o instante exato. Qualquer modelo, qualquer agente.
 
 </div>
 
-- **Acerta mais:** 87% dos eventos da tela achados, contra 53% de um quadro por segundo. Mesmo modelo, mesmo pedido.
-- **Ganha do vídeo agêntico do Gemini no próprio modelo do Gemini:** 5 de 5 contra 0 de 5 numa agulha de 0,27 s, com
-  23 a 264 vezes menos tokens e de 2 a 20 vezes mais rápido. [O teste](#contra-o-vídeo-agêntico-do-próprio-gemini).
-- **Leve:** um vídeo inteiro de 4 minutos vira uma imagem de 1.936 tokens. Um quadro 720p por segundo daria uns
-  287.000.
+- **Acha 1,6 vez mais:** 87% dos eventos da tela num vídeo real de 19 minutos, contra 53% de um quadro por segundo.
+  Mesmo modelo, mesmo pedido. Fusões, clarões e giros: 38 de 44 contra 2.
+- **Até 148 vezes menos tokens que os quadros:** um vídeo de 4 minutos de slides vira uma imagem de 1.936 tokens; a
+  corrida de 4 minutos, em que algo se mexe o tempo todo, duas imagens e uns 7.500 (38 vezes menos). Um quadro 720p por
+  segundo daria 240 imagens e uns 287.000.
+- **Vê entre duas amostras:** numa corrida de 4 minutos, uma bandeira amarela que fica 0,27 s na tela e um rádio da
+  equipe que fica 0,33 s. Com o mesmo modelo, o olho leu os dois em 6 de 6 rodadas; um quadro por segundo, em nenhuma.
 - **Plug and play:** `npx skills add GMR714/olho` instala em mais de 70 agentes de código. Claude, GPT, Gemini ou um
   modelo local. MIT.
 
 <div align="center">
 
-[![Licença: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
-[![Agent Skill](https://img.shields.io/badge/agent%20skill-npx%20skills%20add%20GMR714%2Folho-black)](#usar-pelo-seu-agente)
+[![Licença: MIT](https://img.shields.io/badge/license-MIT-00ff41?labelColor=000000)](LICENSE)
+![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-00ff41?labelColor=000000)
+[![Agent Skill](https://img.shields.io/badge/agent%20skill-npx%20skills%20add%20GMR714%2Folho-00ff41?labelColor=000000)](#usar-pelo-seu-agente)
 
-<img src="docs/media/launch.gif" alt="O vídeo de lançamento: um aviso pisca 0,27 s num vídeo de 4 minutos; os modos padrão e agêntico do Gemini não acham, o olho no mesmo modelo acha aos 2:37,67 e lê o texto; depois como funcionam o mapa e as janelas de perto, o resultado de 87% contra 53% e a linha de instalação." width="860">
+<img src="docs/media/launch.gif" alt="O filme de lançamento: uma corrida vista a um quadro por segundo perde uma bandeira amarela que fica 0,27 s na tela entre duas amostras; o olho lê o vídeo inteiro a 15 quadros por segundo, acha a bandeira aos 1:34,53 e lê o texto; depois o resultado de 87% contra 53%, os até 148 vezes menos tokens e a linha de instalação." width="860">
 
 [English](README.md)
 
@@ -40,48 +42,50 @@ ela pode perder detalhes em vídeos com movimento rápido ou troca rápida de ce
 não existe para o modelo.
 
 O olho lê o vídeo inteiro sem IA, a 15 quadros por segundo, e guarda todo quadro em que algo novo aparece. Um vídeo de
-4 minutos cabe numa folha, um de 19 minutos em uma dúzia. O modelo vê tudo num pedido só, pede para ver de perto os
-momentos que importam e responde com o instante que leu nos quadros.
+4 minutos cabe em uma ou duas folhas, um de 19 minutos em uma dúzia. O modelo vê tudo num pedido só, pede para ver de
+perto os momentos que importam e responde com o instante que leu nos quadros.
 
 ## Resultados
 
 <img src="docs/media/x_bench.png" alt="O olho acha 87% de 125 eventos da tela num vídeo animado real de 19 minutos; um quadro por segundo, 53%. Transições 38 de 44 contra 2 de 44, marcações 33 de 38 contra 31, fotos em moldura 38 de 43 contra 33. Mesmo modelo, Claude Opus 5.5, mesmo pedido, mesmas folhas." width="860">
 
-| teste | um quadro por segundo | olho |
+| mesmo modelo, mesmo pedido | um quadro por segundo | olho |
 |---|---|---|
-| um vídeo animado de 19 min, 125 eventos com o tempo tirado do próprio projeto da edição | 66 achados (53%) | **109 achados (87%)** |
+| um vídeo animado de 19 min, 125 eventos com o tempo tirado do próprio projeto da edição (Claude Opus 5.5) | 66 achados (53%) | **109 achados (87%)** |
 | as transições dele (fusões, clarões, giros) | 2 de 44 | **38 de 44** |
-| um aviso que fica 0,27 s na tela de um vídeo de 4 min ([faça você mesmo](examples/needle/make_needle.py)) | "Não achei", 3 rodadas, 27 s, US$0,13 | **2:37,67, texto lido**, 2 rodadas, 11 s, US$0,02 |
+| [a corrida](examples/race): dez perguntas sobre uma transmissão de 4 min, três rodadas (Claude Sonnet 5.5) | 12 de 30 | **19 de 30** |
+| um aviso que fica 0,27 s na tela de um vídeo de 4 min ([faça você mesmo](examples/needle/make_needle.py)) | "Não achei", 27 s | **2:37,67, texto lido**, 11 s |
 
-O mesmo modelo, o mesmo pedido e as mesmas folhas dos dois lados: só os quadros mudam. Medido em 5/12/2026 com esta
-versão; como, e os testes em que ela vai pior, em [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
+Só os quadros mudam: um quadro por segundo é o próprio caminho do olho alimentado com o quadro que está na tela a cada
+meio segundo. Medido em 5 e 6/12/2026 com esta versão; como, e os testes em que o olho vai pior, em
+[docs/BENCHMARKS.md](docs/BENCHMARKS.md).
 
-Quanto custa mostrar ao modelo o vídeo inteiro da agulha (4 minutos):
+Quanto custa mostrar ao modelo um vídeo inteiro de 4 minutos:
 
 | | imagens | tokens de imagem |
 |---|---|---|
 | um quadro 720p por segundo | 240 | uns 287.000 |
-| **o mapa do olho** | **1** | **1.936** |
+| **o mapa do olho**, slides | **1** | **1.936** |
+| **o mapa do olho**, a corrida (algo se mexe o tempo todo) | **2** | **uns 7.500** |
 
-Depois o modelo pede de perto só os segundos de que precisa: na agulha, uma janela e um quadro inteiro.
+Depois o modelo pede de perto só os segundos de que precisa.
 
-## Contra o vídeo agêntico do próprio Gemini
+## A corrida
 
-O Gemini recebe vídeo também num modo agêntico, em que o modelo roda as ferramentas dele sobre o vídeo antes de
-responder. A mesma agulha, a mesma pergunta e o mesmo modelo, `gemini-3.5-flash-lite`, em todas as linhas; o olho fala
-com ele pelo endpoint do Gemini compatível com a OpenAI.
+<img src="docs/media/x_race.png" alt="Entre duas amostras: na corrida, a bandeira amarela fica na tela de 1:34,53 por 0,27 s e o rádio da equipe de 3:24,83 por 0,33 s; as amostras de um quadro por segundo em 1:34,5 e 1:35,5, 3:24,5 e 3:25,5 não pegam nenhum dos dois. O olho lê os dois, com o tempo." width="860">
 
-<img src="docs/media/x_needle.png" alt="Um aviso fica 0,27 s na tela aos 2:37,63 de um vídeo de 4 minutos. No mesmo modelo do Gemini, a entrada de vídeo padrão dele errou em 3 de 3 rodadas e o modo agêntico de vídeo em 2 de 2; o olho acertou em 5 de 5, com uns 4.400 tokens, em 9 a 11 s." width="860">
+[`examples/race`](examples/race) é o teste, feito para isso: uma transmissão aérea de 4 minutos de uma corrida
+inventada (renderizada de HTML, com as fontes), dez perguntas e um gabarito lido quadro a quadro. Com o Claude Sonnet
+5.5, três rodadas das dez perguntas: olho 19 de 30, um quadro por segundo pelo mesmo caminho 12 de 30. A diferença
+está no que cai entre duas amostras: a bandeira amarela e o rádio da equipe, lidos em toda rodada pelo olho e nunca
+por um quadro por segundo. O olho mostrou mais quadros, então custou 40% mais (US$0,08 por pergunta, preço de tabela)
+e levou mais ou menos o mesmo tempo (25 s).
 
-| mesmo modelo, mesma pergunta | acertou | tokens que o Gemini contou | tempo, do pedido à resposta |
-|---|---|---|---|
-| Gemini, entrada de vídeo padrão (um quadro por segundo) | 0 de 3 | uns 15.900 | 11-32 s |
-| Gemini, modo agêntico de vídeo | 0 de 2 | 102.123 e 1.171.470 | 23 s e 215 s |
-| **olho** | **5 de 5** | **uns 4.400** | **9-11 s, com a indexação** |
-
-Um teste pequeno, no menor modelo do Gemini; rode com a sua chave:
-[`examples/needle/gemini_needle.py`](examples/needle/gemini_needle.py). Método e ressalvas em
-[docs/BENCHMARKS.md](docs/BENCHMARKS.md#the-needle-against-geminis-own-video-understanding).
+Onde o olho perde: as mesmas dez perguntas ao menor modelo do Gemini, `gemini-3.5-flash-lite`, três rodadas. O Gemini
+lendo o próprio arquivo de vídeo acertou 15 de 30, em uns 2 s por resposta; o olho no mesmo modelo acertou 6 de 30,
+com um terço dos tokens. A corrida não para de se mexer, então o mapa tem 704 miniaturas pequenas, e um modelo pequeno
+que vê toda imagem num tamanho fixo não acha nelas uma faixa de poucos pixels. Use um modelo bom com imagem; fazer o
+aviso pequeno saltar aos olhos no mapa é o próximo conserto. [Os números](docs/BENCHMARKS.md#the-race).
 
 ## Experimente
 
@@ -93,15 +97,16 @@ uv tool install git+https://github.com/GMR714/olho      # ou pipx install, ou pi
 olho ask video.mp4 "Quando o logo aparece pela primeira vez?"
 ```
 
-Uma rodada real, no vídeo da agulha:
+Uma rodada real, na corrida:
 
 ```
-$ olho ask needle.mp4 "Something pops up on screen for a split second. When does it appear, and what exactly does it say?"
-  round 1: 6 s, US$0.004, asked for 1 window(s) and 1 frame(s)
-  round 2: 5 s, US$0.016, asked for 0 window(s) and 0 frame(s)
-- Something pops up on screen for a split second. When does it appear, and what exactly does it say?
-  A red popup appears at about 2:37.67 on the 11. Pricing slide and says "Deploy key: K7-ZEBRA-42".  [2:37.67] confidence high
-2 round(s), 10.7 s, US$0.020; sheets in …/olho/cache/needle_…/ask_20261205_135914_…
+$ olho ask race.mp4 "A yellow flag is shown for an instant. When, and in which sector?"
+  round 1: 7 s, US$0.006, asked for 1 window(s) and 1 frame(s)
+  round 2: 9 s, US$0.019, asked for 1 window(s) and 1 frame(s)
+  round 3: 7 s, US$0.015, asked for 0 window(s) and 0 frame(s)
+- A yellow flag is shown for an instant. When, and in which sector?
+  The yellow flag appears at about 1:34.53, in Sector 2.  [1:34.53] confidence high
+3 round(s), 23.4 s, US$0.039; sheets in …/olho/cache/renders_race_…/ask_20261206_045812_…
 ```
 
 ## Usar pelo seu agente
@@ -169,7 +174,8 @@ olho ask demo.mp4 "..." --backend codex
 
 Conferido num vídeo de teste de 3 minutos com duas perguntas (4/12/2026): Claude Sonnet 5.5 certo em 16 s; Gemini pela
 CLI do Antigravity certo em 80-88 s; o Antigravity como agente, seguindo a skill sozinho, certo; GPT-5.6 terra a menos
-de meio segundo; GPT-6 luna, um modelo pequeno, certo uma vez em cinco. Use um modelo bom com imagem.
+de meio segundo; GPT-6 luna, um modelo pequeno, certo uma vez em cinco. Use um modelo bom com imagem: na corrida, o
+menor modelo do Gemini acertou 6 de 30 pelo olho.
 
 ## Comandos
 
@@ -227,12 +233,16 @@ o `--model` diga outro.
 
 Cada comando mostra o custo quando o caminho informa (os do Claude); os outros mostram "cost unknown". Com o caminho
 `cli` numa assinatura do Claude, o custo mostrado é o preço de tabela, e o que se gasta é a assinatura. Uma pergunta
-sobre um vídeo curto custa centavos; o `find` no vídeo de 19 minutos lá de cima custou US$0,43 com o Opus.
+sobre um vídeo curto custa centavos; o `find` no vídeo de 19 minutos lá de cima custou US$0,43 com o Opus. O olho não é
+o caminho mais rápido até a resposta: ele mostra ao modelo mais quadros que um por segundo e pergunta duas vezes.
 
 ## Limites
 
 - Não ouve: som, música e efeito sonoro ficam de fora. A fala só entra pela transcrição.
 - Texto pequeno só se lê numa janela ou num quadro em tamanho cheio, não no mapa.
+- Aviso pequeno sobre uma imagem que não para de se mexer é difícil de achar no mapa. Na corrida, o olho com o Claude
+  leu o radar de velocidade uma vez em três rodadas e o aviso do controle de prova nunca; o drone, nunca (o índice não
+  guardou).
 - Quem decide o que relatar ainda é o modelo: 87% não é 100%, e o `find` pode listar o que não está lá. O `check`
   relê cada linha de perto.
 - Muitas perguntas de uma vez custam precisão: dez perguntas sobre um vídeo de 25 minutos num `ask` só acertaram 13

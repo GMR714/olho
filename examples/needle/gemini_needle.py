@@ -1,15 +1,14 @@
-"""The needle question to one Gemini model three ways: its default video input, its agentic video mode, and olho.
+"""The needle question to one Gemini model two ways: its default video input and olho.
 
     python examples/needle/make_needle.py needle.mp4
     python examples/needle/gemini_needle.py default needle.mp4
-    python examples/needle/gemini_needle.py agentic needle.mp4
     python examples/needle/gemini_needle.py olho    needle.mp4
 
 GEMINI_API_KEY comes from the environment and is never printed. The model is gemini-3.5-flash-lite unless a third
-argument names another one. Gemini's own two modes go through the Interactions API with the video inline; "agentic"
-only adds "processing": "agentic" to the video. olho goes through Gemini's OpenAI-compatible endpoint with the
-`openai` backend; its time includes indexing the video the first time (the index is cached per file afterwards).
-Each mode prints the answer, the seconds from the request to the answer, and the tokens Gemini reported.
+argument names another one. Gemini's default goes through the Interactions API with the video inline, sampled at one
+frame per second. olho goes through Gemini's OpenAI-compatible endpoint with the `openai` backend; its time includes
+indexing the video the first time (the index is cached per file afterwards). Each mode prints the answer, the seconds
+from the request to the answer, and the tokens Gemini reported. A bigger test, the race, is in examples/race.
 """
 import base64
 import json
@@ -36,10 +35,8 @@ def _call(body=None, url=INTERACTIONS):
         return {"status": "error", "error": error.code, "body": error.read().decode(errors="replace")[:800]}
 
 
-def gemini(video, model, agentic):
+def gemini(video, model):
     part = {"type": "video", "data": base64.b64encode(open(video, "rb").read()).decode(), "mime_type": "video/mp4"}
-    if agentic:
-        part["processing"] = "agentic"
     began = time.monotonic()
     result = _call({"model": model, "input": [part, {"type": "text", "text": QUESTION}], "background": True})
     while result.get("status") == "in_progress" and "id" in result:
@@ -50,7 +47,6 @@ def gemini(video, model, agentic):
                                for c in s.get("content", [])),
             "seconds": round(time.monotonic() - began, 1),
             "tokens": (result.get("usage") or {}).get("total_tokens"),
-            "tool_calls": sum(s.get("type") == "processing_call" for s in steps),
             "status": result.get("status"), "error": result.get("body")}
 
 
@@ -74,11 +70,11 @@ def olho_on_gemini(video, model):
 
 
 def main():
-    if len(sys.argv) < 3 or sys.argv[1] not in ("default", "agentic", "olho"):
+    if len(sys.argv) < 3 or sys.argv[1] not in ("default", "olho"):
         sys.exit(__doc__)
     mode, video = sys.argv[1], sys.argv[2]
     model = sys.argv[3] if len(sys.argv) > 3 else "gemini-3.5-flash-lite"
-    result = olho_on_gemini(video, model) if mode == "olho" else gemini(video, model, agentic=mode == "agentic")
+    result = olho_on_gemini(video, model) if mode == "olho" else gemini(video, model)
     print(json.dumps({"mode": mode, "model": model, **result}, ensure_ascii=False, indent=1))
 
 
