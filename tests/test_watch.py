@@ -236,6 +236,47 @@ def test_with_the_diary_and_no_map_a_repeated_window_ends_the_rounds(d):
     assert len(ai.made) == 2
 
 
+def _full_frames(monkeypatch):
+    """full_frame without FFmpeg: records the instants asked for."""
+    asked = []
+
+    def fake(video, t, path, width=1280):
+        asked.append(round(t, 3))
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        Path(path).write_bytes(b"jpg")
+        return Path(path), (width, width * 9 // 16)
+
+    monkeypatch.setattr(watch.sheets, "full_frame", fake)
+    return asked
+
+
+def _with_frame_at(d, t):
+    d["frames"] = sorted(d["frames"] + [dict(d["frames"][int(t)], t=t, kind="new")], key=lambda f: f["t"])
+
+
+def test_a_big_frame_asked_by_a_time_read_off_the_map_is_the_kept_frame_it_names(d, monkeypatch):
+    # the map writes 1:40.53 as "1:40.5"; a frame decoded at 100.500 is from before a banner that came in at 100.533
+    _with_frame_at(d, 100.533)
+    asked = _full_frames(monkeypatch)
+    ai = _ai({"answers": [], "windows": [], "zoom": ["1:40.5", "1:50.0", "1:55.2"]}, {"answers": [], **EMPTY})
+    watch.ask("v.mp4", "q", "m", call=ai, **QUIET)
+    assert asked == [100.533, 110.0, 115.2]          # no kept frame within 0.06 s of 1:55.2: the time as asked
+    assert "Full frame at 1:40.53:" in ai.made[1]["blocks"]
+
+
+def test_a_narrower_look_inside_a_window_already_seen_brings_its_frames_full_size(d, monkeypatch):
+    # Claude saw a yellow banner in a 3-s window, could not read it, and asked for 0.35 s of it again
+    asked = _full_frames(monkeypatch)
+    ai = _ai({"answers": [], "windows": [{"why": "w", "start": "1:39.0", "end": "1:43.0"}], "zoom": []},
+             {"answers": [], "windows": [{"why": "read it", "start": "1:40.0", "end": "1:41.0"}], "zoom": []},
+             {"answers": [], **EMPTY})
+    out = watch.ask("v.mp4", "q", "m", call=ai, **QUIET)
+    assert len(ai.made) == 3 and asked == [100.0, 101.0]
+    third = ai.made[2]["blocks"]
+    assert not any(isinstance(b, str) and "already seen" in b for b in third)
+    assert not (Path(out["folder"]) / "r2_window01.jpg").exists()
+
+
 def test_two_questions_in_the_same_second_keep_their_own_sheets(d, monkeypatch):
     monkeypatch.setattr(watch.time, "strftime", lambda fmt: "20261204_154529")
     ai = _ai({"answers": [], **EMPTY})

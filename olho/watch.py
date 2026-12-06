@@ -6,6 +6,7 @@ images go inside the request, with no tool turn per image.
 """
 from __future__ import annotations
 
+import bisect
 import json
 import re
 import subprocess
@@ -23,6 +24,7 @@ from olho.sheets import mmss, seconds
 
 OPUS, SONNET = backends.OPUS, backends.SONNET
 MAX_WINDOW, MAX_WINDOWS, MAX_ZOOM = 8.0, 16, 6
+SNAP = 0.06         # a time read off the map has one decimal: the kept frame it names is at most 0.05 s away
 
 SYSTEM_ASK = ("You watch videos through contact sheets of frames and answer only with the requested JSON. Look carefully "
               "before you state anything.")
@@ -112,6 +114,17 @@ def _labels(prefix: str, fs: list[tuple]) -> list:
     return [x for i, f in enumerate(fs) for x in (f"{prefix} {i + 1} of {len(fs)}:", f)]
 
 
+def snap(d: dict, t: float) -> float:
+    """The kept frame a time read off a sheet names: the map rounds 1:34.533 to "1:34.5", and a frame decoded at
+    94.500 can be from before a banner that came in at 94.533. The nearest kept frame within ``SNAP`` s, else ``t``;
+    between two as near (94.467 and 94.533 both read "1:34.5"), the later one, where the new thing has come in."""
+    times = [f["t"] for f in d["frames"]]
+    k = bisect.bisect_left(times, t)
+    near = [times[j] for j in (k - 1, k) if 0 <= j < len(times)]
+    best = min(near, key=lambda x: (round(abs(x - t), 6), -x), default=None)
+    return best if best is not None and abs(best - t) <= SNAP else t
+
+
 def ask(video, question: str, model: str | None = None, effort: str = "low", rounds: int = 4, use_diary: bool = True,
         *,
         call=None, backend: str = "auto", cache: Path | None = None, transcript_file=None, lang: str | None = None,
@@ -167,7 +180,7 @@ def ask(video, question: str, model: str | None = None, effort: str = "low", rou
         record.append({"round": rnd, "cost": c, "seconds": round(s, 1), **r})
         log(f"  round {rnd}: {s:.0f} s, {money(c)}, asked for {len(r['windows'])} window(s) and "
             f"{len(r['zoom'])} frame(s)")
-        blocks, again = [], []
+        blocks, again, closer = [], [], []
         for i, w in enumerate(r["windows"][:MAX_WINDOWS]):
             try:
                 a, b = seconds(w["start"]), seconds(w["end"])
@@ -176,8 +189,15 @@ def ask(video, question: str, model: str | None = None, effort: str = "low", rou
             a, b = max(0.0, a), min(b, a + MAX_WINDOW)
             if b <= a:
                 continue
-            if any(a >= x - 1 and b <= y + 1 for x, y in shown):
-                again.append(f"{mmss(a)} to {mmss(b)}")
+            seen_in = [y - x for x, y in shown if a >= x - 1 and b <= y + 1]
+            if seen_in:
+                inner = [f["t"] for f in d["frames"] if a <= f["t"] <= b]
+                if inner and b - a < min(seen_in) / 2:
+                    # a narrower look inside a window it has seen: the close-up was too small to read, so the frames
+                    # of that stretch go full size
+                    closer += [t for t in inner if t not in closer]
+                else:
+                    again.append(f"{mmss(a)} to {mmss(b)}")
                 continue
             shown.append((a, b))
             path, size, n = sheets.window(d, a, b, folder / f"r{rnd}_window{i + 1:02d}.jpg")
@@ -190,9 +210,17 @@ def ask(video, question: str, model: str | None = None, effort: str = "low", rou
             blocks = [f"You asked again only for windows you have already seen ({', '.join(again)}); they are not "
                       "sent again. Here is the MAP of the whole video again: look in it for OTHER candidates and ask "
                       "for windows there. If there is none, keep your answer and lower the confidence."] + map_blocks
+        for i, t in enumerate(closer[::-(-len(closer) // MAX_ZOOM)] if closer else []):
+            try:
+                blocks += [f"Full frame at {mmss(t, 2)} (inside a window you have seen):",
+                           sheets.full_frame(video, t, folder / f"r{rnd}_close{i + 1}.jpg")]
+            except subprocess.CalledProcessError:
+                continue
         for i, t in enumerate(r["zoom"][:MAX_ZOOM]):
             try:
-                blocks += [f"Full frame at {t}:", sheets.full_frame(video, seconds(t), folder / f"r{rnd}_frame{i + 1}.jpg")]
+                at = snap(d, seconds(t))
+                blocks += [f"Full frame at {mmss(at, 2)}:",
+                           sheets.full_frame(video, at, folder / f"r{rnd}_frame{i + 1}.jpg")]
             except (ValueError, subprocess.CalledProcessError):
                 continue
         if not blocks:

@@ -135,7 +135,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if a.command == "frame":
         d = index.open_index(a.video, a.cache_dir)
-        for t in a.times:
+        for t in (watch.snap(d, t) for t in a.times):     # a time read off the map is rounded to 0.1 s
             path, size = sheets.full_frame(a.video, t, d["folder"] / "frames" / f"frame_{t:.2f}.jpg", a.width)
             print(f"{size[0]}x{size[1]} at {mmss(t, 2)}: {path}")
         return 0

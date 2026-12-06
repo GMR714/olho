@@ -143,6 +143,15 @@ def test_map_uses_no_ai(video, monkeypatch, tmp_path, capsys):
     assert (tmp_path / "speech.txt").read_text(encoding="utf-8") == "0:00.0 hi"
 
 
+def test_a_frame_asked_by_a_time_read_off_the_map_is_the_kept_frame_it_names(video, monkeypatch, tmp_path, capsys):
+    kept = [{"t": 94.467}, {"t": 94.533}, {"t": 94.8}]
+    monkeypatch.setattr(index, "open_index", lambda v, cache=None: {"folder": tmp_path, "frames": kept, "dur": 240.0})
+    frames = []
+    monkeypatch.setattr(sheets, "full_frame", lambda v, t, path, width=1280: frames.append(t) or (path, (width, 720)))
+    assert cli.main(["frame", str(video), "1:34.5", "1:40"]) == 0      # the map wrote 94.533 as "1:34.5"
+    assert frames == [94.533, 100.0] and "at 1:34.53" in capsys.readouterr().out
+
+
 def test_window_and_frame_use_no_ai(video, monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(index, "open_index", lambda v, cache=None: {"folder": tmp_path, "frames": [], "dur": 60.0})
     windows, frames = [], []
