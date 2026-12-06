@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/media/hero.png" alt="olho: entendimento de vídeo agêntico. 1,6 vez mais eventos da tela achados que com um quadro por segundo (87% contra 53%, mesmo modelo). Até 148 vezes menos tokens que mandar os quadros: um vídeo de 4 minutos em uma ou duas imagens. Open source, MIT, plug and play em qualquer agente e qualquer modelo." width="900">
+<img src="docs/media/hero.png" alt="olho: entendimento de vídeo agêntico. 1,6 vez mais eventos da tela achados que com um quadro por segundo (87% contra 53%, mesmo modelo). Até 148 vezes menos tokens que mandar os quadros: 4 minutos de slides numa imagem, 4 minutos de um filme de ação movimentado em três. Open source, MIT, plug and play em qualquer agente e qualquer modelo." width="900">
 
 # olho
 
@@ -14,11 +14,14 @@ quiser. A resposta vem com o instante exato. Qualquer modelo, qualquer agente.
 
 - **Acha 1,6 vez mais:** 87% dos eventos da tela num vídeo real de 19 minutos, contra 53% de um quadro por segundo.
   Mesmo modelo, mesmo pedido. Fusões, clarões e giros: 38 de 44 contra 2.
-- **Até 148 vezes menos tokens que os quadros:** um vídeo de 4 minutos de slides vira uma imagem de 1.936 tokens; a
-  corrida de 4 minutos, em que algo se mexe o tempo todo, duas imagens e uns 7.500 (38 vezes menos). Um quadro 720p por
-  segundo daria 240 imagens e uns 287.000.
-- **Vê entre duas amostras:** numa corrida de 4 minutos, uma bandeira amarela que fica 0,27 s na tela e um rádio da
-  equipe que fica 0,33 s. Com o mesmo modelo, o olho leu os dois em 6 de 6 rodadas; um quadro por segundo, em nenhuma.
+- **Até 148 vezes menos tokens que os quadros:** 4 minutos de slides cabem numa imagem de 1.936 tokens (148 vezes
+  menos que um quadro 720p por segundo); 4 minutos de um filme de ação movimentado, em três imagens e 11.352 tokens
+  (20 vezes menos).
+- **Vídeo rápido:** quatro minutos de Tears of Steel, com tiros, lasers e um corte a cada poucos segundos. Os momentos
+  que ficam meio segundo ou menos na tela (um raio de laser de 0,08 s, um close de 0,5 s): olho 12 de 12,
+  um quadro por segundo 4 de 12. Mesmo modelo.
+- **Pergunte sobre movimento, intenção, telas e estilo:** para que lado um soldado desce a corda e como atira, o que
+  um painel responde quando apertam um botão, como um homem vira holograma, passo a passo. [Casos de uso](#casos-de-uso).
 - **Plug and play:** `npx skills add GMR714/olho` instala em mais de 70 agentes de código. Claude, GPT, Gemini ou um
   modelo local. MIT.
 
@@ -28,7 +31,7 @@ quiser. A resposta vem com o instante exato. Qualquer modelo, qualquer agente.
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-00ff41?labelColor=000000)
 [![Agent Skill](https://img.shields.io/badge/agent%20skill-npx%20skills%20add%20GMR714%2Folho-00ff41?labelColor=000000)](#usar-pelo-seu-agente)
 
-<img src="docs/media/launch.gif" alt="O filme de lançamento: uma corrida vista a um quadro por segundo perde uma bandeira amarela que fica 0,27 s na tela entre duas amostras; o olho lê o vídeo inteiro a 15 quadros por segundo, acha a bandeira aos 1:34,53 e lê o texto; depois o resultado de 87% contra 53%, os até 148 vezes menos tokens e a linha de instalação." width="860">
+<img src="docs/media/launch.gif" alt="O filme de lançamento, curto: um filme de ação visto a um quadro por segundo perde um raio de laser que fica 0,08 s na tela entre duas amostras; o olho lê o filme inteiro a 15 quadros por segundo, acha o raio aos 2:27,80 e mostra; perguntas sobre movimento, intenção, telas e estilo com as respostas reais; depois entendimento de vídeo agêntico, 1,6 vez mais achados, até 148 vezes menos tokens e a linha de instalação." width="860">
 
 [English](README.md)
 
@@ -41,9 +44,93 @@ Um agente de IA costuma "assistir" a um vídeo puxando mais ou menos um quadro p
 ela pode perder detalhes em vídeos com movimento rápido ou troca rápida de cena. O que acontece entre duas amostras
 não existe para o modelo.
 
-O olho lê o vídeo inteiro sem IA, a 15 quadros por segundo, e guarda todo quadro em que algo novo aparece. Um vídeo de
-4 minutos cabe em uma ou duas folhas, um de 19 minutos em uma dúzia. O modelo vê tudo num pedido só, pede para ver de
-perto os momentos que importam e responde com o instante que leu nos quadros.
+O olho lê o vídeo inteiro sem IA, a 15 quadros por segundo, e guarda todo quadro em que algo novo aparece. Quatro
+minutos de slides cabem numa folha, quatro minutos de um filme de ação em três, um vídeo de 19 minutos em uma dúzia. O
+modelo vê tudo num pedido só, pede para ver de perto os momentos que importam e responde com o instante que leu nos
+quadros.
+
+## Vídeo rápido
+
+<img src="docs/media/x_film.png" alt="Entre duas amostras, no filme: um raio de laser na tela a partir de 2:27,79 por 0,08 s, entre as amostras de um quadro por segundo em 2:27,5 e 2:28,5, e um close de uma mão virando o interruptor de um rifle a partir de 2:16,96 por 0,5 s, entre 2:16,5 e 2:17,5. Um quadro por segundo: não está lá. olho: 2:27,80, um raio de laser acerta o robô; 2:17,00, a mão dele vira o interruptor do rifle. Imagens: Tears of Steel, (CC) Blender Foundation." width="860">
+
+[`examples/film`](examples/film) é o teste: quatro minutos de [Tears of Steel](https://mango.blender.org), o filme
+aberto da Blender Foundation, da memória refeita numa ponte do canal até soldados lutando contra robôs numa igreja.
+Doze perguntas, cada uma conferida quadro a quadro, feitas três vezes ao Claude Sonnet 5.5: o olho contra um quadro
+por segundo pelo mesmo caminho.
+
+| tipo de pergunta (três rodadas cada) | um quadro por segundo | olho |
+|---|---|---|
+| momentos rápidos: um tiro de rifle, um raio de laser, uma onda de choque (2 quadros cada), um close de 0,5 s | 4 de 12 | **12 de 12** |
+| pessoas: o que sobe pela grade, o que um soldado se prepara para fazer, como ele desce uma corda | 9 de 9 | **9 de 9** |
+| máquinas e telas: um painel que responde ERROR, luzes que se apagam, um contador que chega a 100% | 9 de 9 | **9 de 9** |
+| estilo visual: o efeito de holograma, a paleta de cada lugar | 3 de 6 | **4 de 6** |
+| **as doze** | **25 de 36** | **34 de 36** |
+
+No que um quadro por segundo também vê, as pessoas, as telas e o holograma, os dois acertaram tudo. A diferença está
+nos momentos entre duas amostras. O olho viu o raio de laser, a onda de choque, o traçante que acerta a torre e o
+close de meio segundo em todas as rodadas, com o tempo. Um quadro por segundo acertou 4 de 12: três situando o tiro
+entre dois quadros que tinha ("He fires between the 1:31.5 shot of him aiming and the cut to the tower at 1:32.5,
+roughly 1:32") e um chutando uma rajada que ele mesmo disse não ver. A pergunta da paleta deu errado para os dois: eles
+descreveram só a ponte (a única resposta do olho que o corretor contou deve isso a um letreiro magenta e a tons de pele
+quentes). Lido à mão, 33 contra 24. O olho mostrou mais quadros, então custou 60% a mais (US$0,067 por pergunta, preço
+de tabela) e levou mais ou menos o mesmo tempo (24 s contra 22 s).
+
+## Casos de uso
+
+Respostas reais desse teste: o olho com o Claude Sonnet 5.5, a primeira das três rodadas, palavra por palavra (o
+teste é em inglês). Toda resposta de toda rodada está em [`examples/film/results`](examples/film/results).
+
+**Movimento.** *A soldier on a rope in front of the church organ fires his rifle. Is he going up or down the rope, and
+with how many hands does he shoot?*
+
+> He is sliding down the rope and shoots with one hand (his other hand grips the rope overhead). `[2:25.40, 2:26.20, 2:26.73]`
+
+Ele desce a corda e atira com uma mão só.
+
+**Intenção.** *On another balcony, from about 2:15 to 2:20, a soldier in a dark coat handles his rifle. What is he
+doing with it, and what is he getting ready to do?*
+
+> He is adjusting the rifle's controls: he flips or checks switches and indicator lights on the weapon's side, then
+> fits or attaches a small round part or cylinder to it. He is arming the weapon to fire down at the targets in the
+> hall below. `[2:15.67, 2:17.00, 2:18.33, 2:19.27]`
+
+Ele mexe nos controles do rifle e arma a arma para atirar nos alvos do salão lá embaixo.
+
+**Máquinas e telas.** *In the lab, a hand presses a big green button on a console, twice. What is written on the
+button, and what does the console show after the second press? When does it change?*
+
+> The button reads "PLAYBACK". After the second press the green panels turn red and show "ERROR!!!". The change begins
+> at about 0:32.20 (first red ERROR!!! frame), after the second press starting around 0:31.53.
+
+O botão diz PLAYBACK; no segundo toque o painel fica vermelho com ERROR!!!. Ele começa a ficar vermelho em 0:32,50 e
+está todo vermelho em 0:32,83.
+
+**Estilo visual.** *On the canal bridge, around 1:09, one of the two men stops being a person. Describe what happens
+to the image, step by step, and what is standing there once it settles.*
+
+> [...] (1) at 1:09.13 both are normal. (2) At 1:09.40 the right figure turns into a blue wireframe outline. (3) At
+> 1:09.60-1:09.87 that outline spreads into translucent, low-poly polygonal shards that look like glassy wings [...]
+> (4) At 1:10.00-1:10.27 the image washes out into a pale white-blue haze. (5) At 1:10.40-1:10.53 it becomes cyan
+> glitch streaks, a digital smear. (6) At 1:10.67 the cyan fades and a machine appears. Once it settles (1:10.80
+> onward) a huge dark metal robot with cables, hoses and pink graffiti stands where the person was.
+
+O homem vira uma malha de arame, que se espalha em cacos de polígono, uma névoa branca, um borrão ciano, e no lugar
+dele fica um robô gigante. A malha começa em 1:09,38, a onda ciano vai de 1:10,46 a 1:10,71 e o robô está lá desde
+1:10,71.
+
+**Um momento de meio segundo.** *In the middle of that balcony scene a close-up lasts only an instant. What does it
+show, and when?*
+
+> A close-up of the man's hand working the controls of a black mechanical gun or device, with a red indicator light, a
+> green light and a small toggle switch. It lasts from about 2:17.00 to 2:17.40, before the shot returns to his face at
+> 2:17.53.
+
+O close da mão no interruptor do rifle fica na tela de 2:16,96 a 2:17,46. Um quadro por segundo, com o mesmo modelo,
+descreveu outro plano.
+
+Fora deste teste, no projeto em que o olho nasceu, os mesmos comandos desmontam uma edição (todo corte, fusão, clarão
+e marcação com o instante: o teste de 19 minutos abaixo) e conferem um vídeo renderizado atrás de defeito antes de ele
+sair (`olho check`).
 
 ## Resultados
 
@@ -53,7 +140,8 @@ perto os momentos que importam e responde com o instante que leu nos quadros.
 |---|---|---|
 | um vídeo animado de 19 min, 125 eventos com o tempo tirado do próprio projeto da edição (Claude Opus 5.5) | 66 achados (53%) | **109 achados (87%)** |
 | as transições dele (fusões, clarões, giros) | 2 de 44 | **38 de 44** |
-| [a corrida](examples/race): dez perguntas sobre uma transmissão de 4 min, três rodadas (Claude Sonnet 5.5) | 12 de 30 | **19 de 30** |
+| [o filme](examples/film): doze perguntas sobre 4 minutos movimentados, três rodadas (Claude Sonnet 5.5) | 25 de 36 | **34 de 36** |
+| [a corrida](examples/race): dez perguntas sobre uma transmissão de 4 min feita para o teste, três rodadas (Claude Sonnet 5.5) | 12 de 30 | **19 de 30** |
 | um aviso que fica 0,27 s na tela de um vídeo de 4 min ([faça você mesmo](examples/needle/make_needle.py)) | "Não achei", 27 s | **2:37,67, texto lido**, 11 s |
 
 Só os quadros mudam: um quadro por segundo é o próprio caminho do olho alimentado com o quadro que está na tela a cada
@@ -64,32 +152,22 @@ Quanto custa mostrar ao modelo um vídeo inteiro de 4 minutos:
 
 | | imagens | tokens de imagem |
 |---|---|---|
-| um quadro 720p por segundo | 240 | uns 287.000 |
-| **o mapa do olho**, slides | **1** | **1.936** |
-| **o mapa do olho**, a corrida (algo se mexe o tempo todo) | **2** | **uns 7.500** |
+| um quadro por segundo, 720p | 240 | uns 287.000 (221.720 nos quadros 2,4:1 do filme) |
+| **o mapa do olho**, slides | **1** | **1.936** (148 vezes menos) |
+| **o mapa do olho**, a corrida (algo se mexe o tempo todo) | **2** | **uns 7.500** (38 vezes menos) |
+| **o mapa do olho**, o filme (um corte a cada poucos segundos) | **3** | **11.352** (20 vezes menos) |
 
 Depois o modelo pede de perto só os segundos de que precisa.
 
-## A corrida
-
-<img src="docs/media/x_race.png" alt="Entre duas amostras: na corrida, a bandeira amarela fica na tela de 1:34,53 por 0,27 s e o rádio da equipe de 3:24,83 por 0,33 s; as amostras de um quadro por segundo em 1:34,5 e 1:35,5, 3:24,5 e 3:25,5 não pegam nenhum dos dois. O olho lê os dois, com o tempo." width="860">
-
-[`examples/race`](examples/race) é o teste, feito para isso: uma transmissão aérea de 4 minutos de uma corrida
-inventada (renderizada de HTML, com as fontes), dez perguntas e um gabarito lido quadro a quadro. Com o Claude Sonnet
-5.5, três rodadas das dez perguntas: olho 19 de 30, um quadro por segundo pelo mesmo caminho 12 de 30. A diferença
-está no que cai entre duas amostras: a bandeira amarela e o rádio da equipe, lidos em toda rodada pelo olho e nunca
-por um quadro por segundo. O olho mostrou mais quadros, então custou 40% mais (US$0,08 por pergunta, preço de tabela)
-e levou mais ou menos o mesmo tempo (25 s).
-
-Onde o olho perde: as mesmas dez perguntas ao menor modelo do Gemini, `gemini-3.5-flash-lite`, três rodadas. O Gemini
-lendo o próprio arquivo de vídeo acertou 15 de 30, em uns 2 s por resposta; o olho no mesmo modelo acertou 6 de 30,
-com um terço dos tokens. A corrida não para de se mexer, então o mapa tem 704 miniaturas pequenas, e um modelo pequeno
-que vê toda imagem num tamanho fixo não acha nelas uma faixa de poucos pixels. Use um modelo bom com imagem; fazer o
-aviso pequeno saltar aos olhos no mapa é o próximo conserto. [Os números](docs/BENCHMARKS.md#the-race).
+Onde o olho vai pior: ele mostra mais quadros ao modelo, então, com o mesmo modelo, custa mais por pergunta (uns
+40-70% a mais, preço de tabela) e leva mais ou menos o mesmo tempo. E, na corrida, o menor modelo do Gemini lendo o
+próprio arquivo de vídeo acertou 15 de 30, contra 6 de 30 do olho nesse mesmo modelo: a corrida não para de se mexer,
+o mapa dela tem 704 miniaturas pequenas, e um modelo pequeno que vê toda imagem num tamanho fixo não acha nelas uma
+faixa de poucos pixels. Use um modelo bom com imagem. [Os números](docs/BENCHMARKS.md).
 
 ## Experimente
 
-Precisa de Python 3.10+ e do [FFmpeg](https://ffmpeg.org/download.html) no PATH (`winget install Gyan.FFmpeg`,
+Você precisa de Python 3.10+ e do [FFmpeg](https://ffmpeg.org/download.html) no PATH (`winget install Gyan.FFmpeg`,
 `brew install ffmpeg`, `sudo apt install ffmpeg`).
 
 ```bash
@@ -97,17 +175,20 @@ uv tool install git+https://github.com/GMR714/olho      # ou pipx install, ou pi
 olho ask video.mp4 "Quando o logo aparece pela primeira vez?"
 ```
 
-Uma rodada real, na corrida:
+Uma rodada real, no filme:
 
 ```
-$ olho ask race.mp4 "A yellow flag is shown for an instant. When, and in which sector?"
-  round 1: 7 s, US$0.006, asked for 1 window(s) and 1 frame(s)
-  round 2: 9 s, US$0.019, asked for 1 window(s) and 1 frame(s)
-  round 3: 7 s, US$0.015, asked for 0 window(s) and 0 frame(s)
-- A yellow flag is shown for an instant. When, and in which sector?
-  The yellow flag appears at about 1:34.53, in Sector 2.  [1:34.53] confidence high
-3 round(s), 23.4 s, US$0.039; sheets in …/olho/cache/renders_race_…/ask_20261206_045812_…
+$ olho ask tears_busy.mp4 "A big grey robot climbs up between the carved golden pillars. What hits it, and when?"
+  round 1: 8 s, US$0.055, asked for 3 window(s) and 2 frame(s)
+  round 2: 8 s, US$0.060, asked for 0 window(s) and 0 frame(s)
+- A big grey robot climbs up between the carved golden pillars. What hits it, and when?
+  A thin bright golden beam/streak (a shot fired by the man on the rope who is shooting a rifle) hits the climbing
+  grey robot. It first appears at about 2:27.80 and a second beam streak is seen at about 2:28.33. The robot then
+  tumbles and falls, crashing to the floor by about 2:29.5.  [2:27.80, 2:28.33] confidence medium
+2 round(s), 15.7 s, US$0.115; sheets in …/olho/cache/olho-busy_tears_busy_…/ask_20261206_113124_…
 ```
+
+O raio fica na tela a partir de 2:27,79 por dois quadros (0,08 s), e de novo em 2:28,04, 2:28,33 e 2:28,58.
 
 ## Usar pelo seu agente
 
@@ -246,7 +327,8 @@ o caminho mais rápido até a resposta: ele mostra ao modelo mais quadros que um
 - Quem decide o que relatar ainda é o modelo: 87% não é 100%, e o `find` pode listar o que não está lá. O `check`
   relê cada linha de perto.
 - Muitas perguntas de uma vez custam precisão: dez perguntas sobre um vídeo de 25 minutos num `ask` só acertaram 13
-  de 17 detalhes. Pergunte poucas de cada vez.
+  de 17 detalhes. Pergunte poucas de cada vez. Uma pergunta em partes pode voltar com uma parte só: no filme, "a paleta
+  de cada um dos três lugares" voltou só com a ponte, no olho e no um quadro por segundo.
 
 ## Desenvolver
 

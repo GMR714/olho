@@ -1,7 +1,7 @@
 # How the numbers were measured
 
-Everything here was measured on 5 and 6 Dec 2026 with this version of olho (0.1): the race with commit `c2da2d1`, the
-rest just before it (that fix only changes which full-size frames `ask` and `frame` show). The older numbers at the
+Everything here was measured on 5 and 6 Dec 2026 with this version of olho (0.1): the film and the race with commit
+`c2da2d1`, the rest just before it (that fix only changes which full-size frames `ask` and `frame` show). The older numbers at the
 end come from the project olho was built in and are marked as such. Where olho does worse, it is here too.
 
 ## 125 events in a 19-minute video
@@ -37,6 +37,50 @@ end come from the project olho was built in and are marked as such. Where olho d
 olho was slower and dearer here: it shows the model more frames. Before the same day's fix (sheets were being shrunk
 to 1568 px before reaching the model, and thin arrows disappeared from the thumbnails), olho found 95 and one frame per
 second 55.
+
+## The film
+
+[`examples/film`](../examples/film) holds everything but the video, which is in
+[the release](https://github.com/GMR714/olho/releases/tag/film-video):
+
+- **Video:** four minutes of Tears of Steel (2012), the Blender Foundation's open film (CC BY 3.0): frames 8315-14111
+  of the 1080p release, picture only, 1920x800, 24 fps. The second half of the film: a memory rebuilt on a canal
+  bridge, a lab of neon screens, soldiers fighting robots in a church, with a cut every few seconds. Its map is 3 sheets.
+- **Questions:** twelve, of four kinds: four brief moments (a rifle shot, a laser streak and a shock wave on screen
+  for 2 frames each, a close-up of 12 frames, 0.5 s), three about people (motion and intent), three about machines and
+  screens, two about the visual style. Every event was checked frame by frame on the excerpt
+  ([`events.json`](../examples/film/events.json)).
+- **Scoring:** an answer is right when it has the words the key requires ([`questions.json`](../examples/film/questions.json))
+  and, where the key has an instant, a time within 0.5 s for the brief moments and 1 s for the rest. As in the race,
+  the scorer is automatic and generous: any time close enough counts, even in a hedged answer.
+- **Model:** Claude Sonnet 5.5 at low effort (the `ask` default), through the `cli` backend; one question per `ask`,
+  the twelve in order, three runs.
+- **One frame per second:** olho's pipeline with the index replaced by the frame on screen at 0.5, 1.5, 2.5 s ...:
+  same prompt, same sheets, same close-ups when the model asks for them.
+
+| kind | one frame per second | olho |
+|---|---|---|
+| brief moments (Q4, Q5, Q7, Q9) | 4 / 12 | **12 / 12** |
+| people: motion and intent (Q3, Q6, Q8) | 9 / 9 | **9 / 9** |
+| machines and screens (Q1, Q10, Q11) | 9 / 9 | **9 / 9** |
+| visual style (Q2, Q12) | 3 / 6 | **4 / 6** |
+| **all** | **25 / 36** | **34 / 36** |
+| per question | 22.2 s, US$0.042 list price | 23.9 s, US$0.067 list price |
+
+Read by hand:
+
+- **The brief moments.** olho saw every one of them in every run, with the time: the laser streak at 2:27.80 (on
+  screen 2:27.79-2:27.88), the shock wave at 2:02.27 (2:02.29-2:02.38), the close-up from 2:17.00 to 2:17.40-2:17.45
+  (2:16.96-2:17.46). For the shot it saw the tracer hit the tower at 1:32.27 (on screen 1:32.29-1:32.38) and put the
+  shot at 1:32.13-1:32.27, not on the muzzle flash at 1:32.00; the key's half second takes it. One frame per second
+  got the shot in all three runs by placing it between two frames it had, the shock wave once by guessing ("the gun
+  seems to send out a bright blast or beam ... I can't see a clear projectile"), and the laser and the close-up never:
+  it described the man on the rope, and another shot.
+- **The palette.** Both described only the bridge in every run. The scorer counted one olho answer, for a magenta text
+  overlay and warm skin tones; read by hand it is 0 of 3 for both. With that and the guessed shock wave out, the
+  totals are 33 and 24.
+- **Cost and time.** olho US$0.067 a question against US$0.042 (list price; on a Claude subscription the subscription
+  is what gets spent), 23.9 s against 22.2 s, the index 5.5 s from an empty cache.
 
 ## The race
 
@@ -119,6 +163,8 @@ The needle video's map is one sheet of 2464x600 px: 1,936 image tokens, counted 
 models top out at about 4,784 tokens for a 3.75-MP image, which is that count). One 720p frame is 46x26 = 1,196
 patches, so one frame per second of the same 4 minutes would be 240 images and about 287,000 tokens. The race, where
 something moves all the time, needs two sheets of 2464x1200: about 7,500 tokens, still 38 times fewer than the frames.
+The film, with a cut every few seconds, needs three: 11,352 tokens. One frame per second of its 241 s at 720p
+(1280x534, 46x20 = 920 patches a frame) would be 241 images and 221,720 tokens, 20 times more.
 
 ## Ten questions about a 25-minute video
 
